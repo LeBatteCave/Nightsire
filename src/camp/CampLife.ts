@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { tentCount } from "../ages/Eras";
+import { insideBubble } from "../origin/CrystalSite";
 import { terrainHeight, isWater } from "../world/Height";
 
 export type ItemId =
@@ -198,6 +199,10 @@ export class CampLife {
     return "";
   }
 
+  recipe(id: string): Recipe | undefined {
+    return RECIPES.find((recipe) => recipe.id === id);
+  }
+
   canCraft(recipe: Recipe): boolean {
     if (recipe.tool && this.count(recipe.tool) < 1) return false;
     return Object.entries(recipe.needs).every(([id, need]) => this.count(id as ItemId) >= (need ?? 0));
@@ -205,10 +210,14 @@ export class CampLife {
 
   craft(recipe: Recipe, x: number, z: number): string {
     if (!this.canCraft(recipe)) return "Missing materials.";
+    const placesStructure = recipe.id !== "torch";
+    if (placesStructure && recipe.id !== "sleepfur" && !insideBubble(x, z)) {
+      return "You can only build inside the crystal bubble.";
+    }
     for (const [id, need] of Object.entries(recipe.needs)) {
       this.inventory[id as ItemId] = this.count(id as ItemId) - (need ?? 0);
     }
-    if (recipe.id === "torch" || recipe.id === "sleepfur") {
+    if (recipe.id === "torch") {
       this.add(recipe.id);
       return `Made a ${ITEM_NAMES[recipe.id].toLowerCase()}.`;
     }
@@ -259,6 +268,16 @@ export class CampLife {
       shelter.position.set(x, y + 0.75, z);
       shelter.castShadow = true;
       this.group.add(shelter);
+      return;
+    }
+    if (id === "sleepfur") {
+      const fur = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.08, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.95 }),
+      );
+      fur.position.set(x, y + 0.06, z);
+      fur.receiveShadow = true;
+      this.group.add(fur);
       return;
     }
     if (id === "fence") {

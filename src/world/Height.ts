@@ -3,8 +3,8 @@ import { fbm, smoothstep } from "./noise";
 export const WORLD_HALF = 320;
 export const CHUNK_SIZE = 64;
 export const WATER_LEVEL = 0.85;
-/** New games start beside the crashed ship, just outside the 10.4 m bubble. */
-export const SPAWN = { x: 12.7, z: 1.8 };
+/** New games start beside the crimson crystal, just outside the 13.9 m bubble. */
+export const SPAWN = { x: 16.4, z: 2.2 };
 
 export function riverCenter(x: number): number {
   return Math.sin(x * 0.011) * 52 + Math.sin(x * 0.029 + 1.7) * 16;
@@ -38,17 +38,17 @@ export function terrainHeight(x: number, z: number): number {
     height = height * (1 - lake) + (WATER_LEVEL - 2.1) * lake;
   }
 
-  height = raiseCrashLand(x, z, height);
+  height = raiseCrystalLand(x, z, height);
 
   const edge = Math.max(Math.abs(x), Math.abs(z));
   height += smoothstep(WORLD_HALF - 36, WORLD_HALF, edge) * 22;
   return height;
 }
 
-/** Dry crash pad and causeways. The old flatten left a water ring just past 22 m. */
-function raiseCrashLand(x: number, z: number, height: number): number {
+/** Dry crystal pad and causeways. The pad reaches past the 13.9 m bubble. */
+function raiseCrystalLand(x: number, z: number, height: number): number {
   const dist = Math.hypot(x, z);
-  const pad = 1 - smoothstep(40, 54, dist);
+  const pad = 1 - smoothstep(50, 66, dist);
   if (pad > 0) {
     const dry = 2.35;
     height = height * (1 - pad) + dry * pad;
@@ -69,7 +69,7 @@ function raiseCrashLand(x: number, z: number, height: number): number {
   ];
   for (const [dx, dz] of dirs) {
     const along = x * dx + z * dz;
-    if (along < 34 || along > 280) continue;
+    if (along < 44 || along > 280) continue;
     const side = Math.abs(x * dz - z * dx);
     const width = 1 - smoothstep(6, 10, side);
     const reach = 1 - smoothstep(262, 280, along);
