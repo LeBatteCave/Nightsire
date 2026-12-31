@@ -5,13 +5,15 @@ import { CharacterModel } from "../character/CharacterModel";
 import type { CharacterAppearance, GameMode, SaveGame } from "../core/types";
 import { cloneAppearance, DEFAULT_APPEARANCE } from "../data/appearance";
 import { KeyboardMouseInput } from "../input/Input";
-import { loadSave, writeSave } from "../save/SaveSystem";
+import { loadSave, SAVE_VERSION, writeSave } from "../save/SaveSystem";
 import { CharacterCreator } from "../ui/CharacterCreator";
 import { HUD } from "../ui/HUD";
 import { PauseMenu } from "../ui/PauseMenu";
 import { TitleScreen } from "../ui/TitleScreen";
-import { createLandscape, createSky, type Collider } from "../world/Landscape";
-import { createTerrainMesh } from "../world/Terrain";
+import { SPAWN, terrainHeight } from "../world/Height";
+import { SkyCycle, type SkyState } from "../world/SkyCycle";
+import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
+import { World } from "../world/World";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -22,7 +24,6 @@ export class Game {
   private readonly follow: FollowCamera;
   private readonly input = new KeyboardMouseInput();
   private lastTime = performance.now();
-  private readonly colliders: Collider[];
   private mode: GameMode = "title";
   private appearance = cloneAppearance(DEFAULT_APPEARANCE);
   private playerModel: CharacterModel | null = null;
@@ -38,6 +39,11 @@ export class Game {
   private pause: PauseMenu;
   private hud: HUD;
   private running = false;
+  private readonly world = new World();
+  private sky: SkyCycle;
+  private skyState: SkyState | null = null;
+  private shelter: ShelterKind = "night";
+  private sunLight: THREE.DirectionalLight;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -48,23 +54,23 @@ export class Game {
       antialias: true,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.28;
+    this.renderer.toneMappingExposure = 1.38;
 
-    this.worldCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
+    this.worldCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 340);
     this.creatorCamera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 40);
     this.follow = new FollowCamera(this.worldCamera);
 
-    this.buildWorld();
+    this.sunLight = this.buildWorld();
     this.buildCreator();
-    const landscape = createLandscape();
-    this.worldScene.add(landscape.group);
-    this.colliders = landscape.colliders;
+    this.world.update(SPAWN.x, SPAWN.z);
+    this.worldScene.add(this.world.chunks.group);
+    this.sky = new SkyCycle(this.worldScene, this.sunLight, this.hemiLight);
 
     this.previewModel = new CharacterModel(this.appearance);
     this.previewModel.root.position.set(0, 0.18, 0);
@@ -94,7 +100,37 @@ export class Game {
     this.bindEvents();
     this.showTitle();
     this.onResize();
+    this.exposeDevTools();
   }
+
+  private exposeDevTools(): void {
+    if (!import.meta.env.DEV) return;
+    const api = {
+      setTime: (time: number) => this.sky.setTime(time),
+      teleport: (x: number, z: number) => {
+        if (!this.controller) return;
+        this.controller.reset(x, 0, z, this.controller.facing, this.controller.health, this.controller.blood);
+        this.world.update(x, z);
+      },
+      state: () => ({
+        x: this.controller?.position.x ?? 0,
+        z: this.controller?.position.z ?? 0,
+        health: this.controller?.health ?? 0,
+        timeOfDay: this.sky.timeOfDay,
+        shelter: this.shelter,
+        label: this.skyState?.label ?? "",
+        yaw: this.follow.yaw,
+        pitch: this.follow.pitch,
+        previewYaw: this.previewYaw,
+        y: this.controller?.position.y ?? 0,
+        crouching: this.controller?.crouching ?? false,
+        bodyY: this.playerModel ? this.playerModel.root.position.y : 0,
+      }),
+    };
+    (window as unknown as { nightsire: typeof api }).nightsire = api;
+  }
+
+  private hemiLight!: THREE.HemisphereLight;
 
   start(): void {
     if (this.running) return;
@@ -103,33 +139,29 @@ export class Game {
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
-  private buildWorld(): void {
+  private buildWorld(): THREE.DirectionalLight {
     this.worldScene.background = new THREE.Color(0x07060c);
-    this.worldScene.fog = new THREE.FogExp2(0x0c0a12, 0.014);
-    this.worldScene.add(createTerrainMesh());
-    this.worldScene.add(createSky());
+    this.worldScene.fog = new THREE.FogExp2(0x0c0a12, 0.006);
 
-    const hemi = new THREE.HemisphereLight(0x8ea0c4, 0x2a1c16, 0.95);
-    this.worldScene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(0x8ea0c4, 0x2a1c16, 0.7);
+    this.worldScene.add(this.hemiLight);
 
-    const moon = new THREE.DirectionalLight(0xd5def0, 1.55);
-    moon.position.set(-18, 28, -12);
-    moon.castShadow = true;
-    moon.shadow.mapSize.set(2048, 2048);
-    moon.shadow.camera.near = 2;
-    moon.shadow.camera.far = 80;
-    moon.shadow.camera.left = -40;
-    moon.shadow.camera.right = 40;
-    moon.shadow.camera.top = 40;
-    moon.shadow.camera.bottom = -40;
-    this.worldScene.add(moon);
+    const sun = new THREE.DirectionalLight(0xfff1d2, 1.1);
+    sun.position.set(-18, 28, -12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.camera.near = 2;
+    sun.shadow.camera.far = 120;
+    sun.shadow.camera.left = -50;
+    sun.shadow.camera.right = 50;
+    sun.shadow.camera.top = 50;
+    sun.shadow.camera.bottom = -50;
+    this.worldScene.add(sun);
+    this.worldScene.add(sun.target);
 
-    const fill = new THREE.DirectionalLight(0x6a3040, 0.45);
-    fill.position.set(12, 8, 16);
-    this.worldScene.add(fill);
-
-    this.playerLight = new THREE.PointLight(0xe8d2b0, 1.6, 10, 1.6);
+    this.playerLight = new THREE.PointLight(0xe8d2b0, 0.28, 7, 1.8);
     this.worldScene.add(this.playerLight);
+    return sun;
   }
 
   private buildCreator(): void {
@@ -171,7 +203,7 @@ export class Game {
 
   private bindEvents(): void {
     window.addEventListener("resize", () => this.onResize());
-    this.canvas.addEventListener("click", () => {
+    this.canvas.addEventListener("mousedown", () => {
       if (this.mode === "playing") this.input.requestPointerLock();
     });
     this.canvas.addEventListener("pointerdown", (event) => {
@@ -189,9 +221,9 @@ export class Game {
       this.previewYaw += dx * 0.01;
     });
     document.addEventListener("pointerlockchange", () => {
+      // Escape releases pointer lock in most browsers. Pause only if play was using lock.
       if (this.mode === "playing" && document.pointerLockElement !== this.canvas) {
-        // Escape unlocks the pointer; treat that as pause unless we already paused.
-        if (!this.input.consumePause()) this.pauseGame();
+        if (this.input.consumePause()) this.pauseGame();
       }
     });
   }
@@ -203,17 +235,23 @@ export class Game {
     if (this.mode === "title") this.updateTitle(dt);
     if (this.mode === "creator") this.updateCreator(dt);
     if (this.mode === "playing") this.updatePlaying(dt);
-    if (this.mode === "paused") this.renderWorld();
-    else if (this.mode === "creator") this.renderer.render(this.creatorScene, this.creatorCamera);
+    if (this.mode === "paused") {
+      this.updateSky(0, false);
+      this.renderWorld();
+    } else if (this.mode === "creator") this.renderer.render(this.creatorScene, this.creatorCamera);
     else this.renderWorld();
   }
 
   private updateTitle(dt: number): void {
     this.titleTime += dt;
-    const radius = 16;
-    const angle = this.titleTime * 0.07;
-    this.worldCamera.position.set(Math.sin(angle) * radius, 5.2, Math.cos(angle) * radius);
-    this.worldCamera.lookAt(0, 1.4, 0);
+    this.world.update(0, 0);
+    this.sky.setTime(0.04);
+    this.updateSky(0, false);
+    const radius = 28;
+    const angle = this.titleTime * 0.05;
+    const y = terrainHeight(Math.sin(angle) * radius, Math.cos(angle) * radius) + 10;
+    this.worldCamera.position.set(Math.sin(angle) * radius, y, Math.cos(angle) * radius);
+    this.worldCamera.lookAt(0, 3, 0);
   }
 
   private updateCreator(dt: number): void {
@@ -229,9 +267,17 @@ export class Game {
     }
     const state = this.input.poll();
     const jump = this.input.consumeJump();
-    if (state.pointerLocked) this.follow.applyLook(state.lookX, state.lookY);
+    this.follow.applyLook(state.lookX, state.lookY);
+    const keyLook = 420 * dt;
+    if (state.turnLeft) this.follow.applyLook(-keyLook, 0);
+    if (state.turnRight) this.follow.applyLook(keyLook, 0);
+    if (state.lookUp) this.follow.applyLook(0, -keyLook * 0.7);
+    if (state.lookDown) this.follow.applyLook(0, keyLook * 0.7);
     if (!this.controller || !this.playerModel) return;
-    this.controller.update(dt, state, this.follow.yaw, this.colliders, jump);
+    this.world.update(this.controller.position.x, this.controller.position.z);
+    this.controller.update(dt, state, this.follow.yaw, jump);
+    this.updateSky(dt, true);
+    this.applySunlight(dt);
     this.follow.update(this.controller.position, this.controller.lookHeight(), dt);
     if (this.playerLight) {
       this.playerLight.position.set(
@@ -240,7 +286,40 @@ export class Game {
         this.controller.position.z,
       );
     }
-    this.hud.update(this.appearance.name, this.controller.health, this.controller.blood, state.pointerLocked);
+    this.hud.update(
+      this.appearance.name,
+      this.controller.health,
+      this.controller.blood,
+      state.looking,
+      this.skyState?.label ?? "Night",
+      this.shelterLabel(),
+      this.controller.burning,
+    );
+  }
+
+  private updateSky(dt: number, advance: boolean): void {
+    const focus = this.controller?.position ?? new THREE.Vector3(0, 2, 0);
+    this.skyState = this.sky.update(dt, focus, advance);
+  }
+
+  private applySunlight(dt: number): void {
+    if (!this.controller || !this.skyState) return;
+    this.shelter = sunlightExposure(
+      this.controller.position.x,
+      this.controller.position.y,
+      this.controller.position.z,
+      this.skyState.sunDirection,
+      this.skyState.sunElevation,
+      this.world.treesNear(this.controller.position.x, this.controller.position.z),
+    );
+    this.controller.applySun(dt, this.shelter === "sun");
+  }
+
+  private shelterLabel(): string {
+    if (this.shelter === "sun") return "Direct sun";
+    if (this.shelter === "cave") return "Cave shelter";
+    if (this.shelter === "shade") return "Shade";
+    return "Safe";
   }
 
   private renderWorld(): void {
@@ -275,7 +354,8 @@ export class Game {
 
   private beginNewGame(appearance: CharacterAppearance): void {
     this.appearance = cloneAppearance(appearance);
-    this.spawnPlayer(0, 0, 0, 0, 100, 100);
+    this.sky.setTime(0.04);
+    this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
     this.follow.yaw = Math.PI;
     this.follow.pitch = 0.28;
     this.follow.snap(this.controller!.position, this.controller!.lookHeight());
@@ -287,6 +367,7 @@ export class Game {
     const save = loadSave();
     if (!save) return;
     this.appearance = cloneAppearance(save.character);
+    this.sky.setTime(save.timeOfDay);
     this.spawnPlayer(
       save.player.x,
       save.player.y,
@@ -312,9 +393,10 @@ export class Game {
     if (this.playerModel) {
       this.worldScene.remove(this.playerModel.root);
     }
+    this.world.update(x, z);
     this.playerModel = new CharacterModel(this.appearance);
     this.worldScene.add(this.playerModel.root);
-    this.controller = new CharacterController(this.playerModel);
+    this.controller = new CharacterController(this.playerModel, this.world);
     this.controller.reset(x, y, z, facing, health, blood);
   }
 
@@ -352,7 +434,7 @@ export class Game {
   private saveGame(): void {
     if (!this.controller) return;
     const save: SaveGame = {
-      version: 1,
+      version: SAVE_VERSION,
       savedAt: new Date().toISOString(),
       character: cloneAppearance(this.appearance),
       player: {
@@ -367,6 +449,7 @@ export class Game {
         yaw: this.follow.yaw,
         pitch: this.follow.pitch,
       },
+      timeOfDay: this.sky.timeOfDay,
     };
     writeSave(save);
     if (this.mode === "paused") this.pause.showSaved();

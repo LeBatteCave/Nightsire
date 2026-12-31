@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import type { ActionState } from "../input/Input";
-import { resolveCollisions, type Collider } from "../world/Landscape";
-import { terrainHeight } from "../world/Terrain";
+import type { World } from "../world/World";
 import type { CharacterModel } from "./CharacterModel";
 
 const WALK_SPEED = 4.2;
@@ -19,10 +18,14 @@ export class CharacterController {
   crouching = false;
   running = false;
   speed = 0;
+  burning = false;
   private velocityY = 0;
   private readonly radius = 0.38;
 
-  constructor(private readonly model: CharacterModel) {
+  constructor(
+    private readonly model: CharacterModel,
+    private readonly world: World,
+  ) {
     this.snapToGround();
     this.syncModel();
   }
@@ -33,11 +36,12 @@ export class CharacterController {
     this.health = health;
     this.blood = blood;
     this.velocityY = 0;
+    this.burning = false;
     this.snapToGround();
     this.syncModel();
   }
 
-  update(dt: number, input: ActionState, cameraYaw: number, colliders: Collider[], jumpPressed: boolean): void {
+  update(dt: number, input: ActionState, cameraYaw: number, jumpPressed: boolean): void {
     this.crouching = input.crouch && this.grounded;
     this.running = input.run && !this.crouching;
 
@@ -51,7 +55,8 @@ export class CharacterController {
     const worldX = wish.x * cos + wish.z * sin;
     const worldZ = -wish.x * sin + wish.z * cos;
 
-    const moveSpeed = this.crouching ? CROUCH_SPEED : this.running ? RUN_SPEED : WALK_SPEED;
+    const waterSlow = this.world.inWater(this.position.x, this.position.z) ? 0.62 : 1;
+    const moveSpeed = (this.crouching ? CROUCH_SPEED : this.running ? RUN_SPEED : WALK_SPEED) * waterSlow;
     this.speed = wish.lengthSq() > 0 ? moveSpeed : 0;
 
     if (this.speed > 0) {
@@ -60,7 +65,7 @@ export class CharacterController {
       this.position.z += worldZ * moveSpeed * dt;
     }
 
-    const resolved = resolveCollisions(this.position.x, this.position.z, this.radius, colliders);
+    const resolved = this.world.resolveMove(this.position.x, this.position.z, this.radius);
     this.position.x = resolved.x;
     this.position.z = resolved.z;
 
@@ -71,7 +76,7 @@ export class CharacterController {
 
     this.velocityY -= GRAVITY * dt;
     this.position.y += this.velocityY * dt;
-    const ground = terrainHeight(this.position.x, this.position.z);
+    const ground = this.world.groundHeight(this.position.x, this.position.z);
     if (this.position.y <= ground) {
       this.position.y = ground;
       this.velocityY = 0;
@@ -89,12 +94,18 @@ export class CharacterController {
     });
   }
 
+  applySun(dt: number, exposed: boolean): void {
+    this.burning = exposed;
+    if (exposed) this.health = Math.max(0, this.health - 11 * dt);
+    else this.health = Math.min(100, this.health + 3.5 * dt);
+  }
+
   lookHeight(): number {
     return this.crouching ? 1.15 : 1.55;
   }
 
   private snapToGround(): void {
-    this.position.y = terrainHeight(this.position.x, this.position.z);
+    this.position.y = this.world.groundHeight(this.position.x, this.position.z);
   }
 
   private syncModel(): void {

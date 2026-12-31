@@ -136,11 +136,17 @@ export class CharacterModel {
     }
 
     const crouch = anim.crouching ? 1 : 0;
-    this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.32 * crouch, 1 - Math.exp(-dt * 12));
-    this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, crouch * 0.18, 1 - Math.exp(-dt * 10));
+    // Keep the feet on the ground. Crouch compresses the pose upward from the feet
+    // instead of sliding the whole body down through the terrain.
+    const crouchScale = 1 - crouch * 0.28;
+    this.body.scale.y = THREE.MathUtils.lerp(this.body.scale.y, crouchScale, 1 - Math.exp(-dt * 12));
+    this.body.position.y = 0;
+    this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, crouch * 0.22, 1 - Math.exp(-dt * 10));
+    this.leftLeg.rotation.x += crouch * 0.55;
+    this.rightLeg.rotation.x += crouch * 0.55;
 
-    if (!moving && anim.grounded) {
-      this.body.position.y += Math.sin(this.time * 1.6) * 0.004;
+    if (!moving && anim.grounded && crouch === 0) {
+      this.body.position.y = Math.sin(this.time * 1.6) * 0.012;
     }
   }
 

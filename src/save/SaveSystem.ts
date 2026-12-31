@@ -1,8 +1,9 @@
 import type { SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 1;
-export const SAVE_KEY = "nightsire.save.v1";
+export const SAVE_VERSION = 2;
+export const SAVE_KEY = "nightsire.save";
+const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -14,35 +15,36 @@ export function hasSave(): boolean {
 
 export function loadSave(): SaveGame | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SaveGame>;
+    const parsed = JSON.parse(raw) as Partial<SaveGame> & { version?: number };
     if (!parsed || typeof parsed !== "object") return null;
-    if (parsed.version !== SAVE_VERSION) return migrate(parsed);
-    if (!parsed.player || !parsed.character) return null;
+    const migrated = parsed.version === SAVE_VERSION ? parsed : migrate(parsed);
+    if (!migrated?.player || !migrated.character) return null;
     if (
-      !isFiniteNumber(parsed.player.x) ||
-      !isFiniteNumber(parsed.player.y) ||
-      !isFiniteNumber(parsed.player.z)
+      !isFiniteNumber(migrated.player.x) ||
+      !isFiniteNumber(migrated.player.y) ||
+      !isFiniteNumber(migrated.player.z)
     ) {
       return null;
     }
     return {
       version: SAVE_VERSION,
-      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : new Date().toISOString(),
-      character: sanitizeAppearance(parsed.character),
+      savedAt: typeof migrated.savedAt === "string" ? migrated.savedAt : new Date().toISOString(),
+      character: sanitizeAppearance(migrated.character),
       player: {
-        x: parsed.player.x,
-        y: parsed.player.y,
-        z: parsed.player.z,
-        facing: isFiniteNumber(parsed.player.facing) ? parsed.player.facing : 0,
-        health: isFiniteNumber(parsed.player.health) ? parsed.player.health : 100,
-        blood: isFiniteNumber(parsed.player.blood) ? parsed.player.blood : 100,
+        x: migrated.player.x,
+        y: migrated.player.y,
+        z: migrated.player.z,
+        facing: isFiniteNumber(migrated.player.facing) ? migrated.player.facing : 0,
+        health: isFiniteNumber(migrated.player.health) ? migrated.player.health : 100,
+        blood: isFiniteNumber(migrated.player.blood) ? migrated.player.blood : 100,
       },
       camera: {
-        yaw: isFiniteNumber(parsed.camera?.yaw) ? parsed.camera!.yaw : 0,
-        pitch: isFiniteNumber(parsed.camera?.pitch) ? parsed.camera!.pitch : 0.28,
+        yaw: isFiniteNumber(migrated.camera?.yaw) ? migrated.camera!.yaw : 0,
+        pitch: isFiniteNumber(migrated.camera?.pitch) ? migrated.camera!.pitch : 0.28,
       },
+      timeOfDay: isFiniteNumber(migrated.timeOfDay) ? migrated.timeOfDay : 0.04,
     };
   } catch {
     return null;
@@ -55,17 +57,23 @@ export function writeSave(save: SaveGame): void {
     version: SAVE_VERSION,
     savedAt: new Date().toISOString(),
     character: sanitizeAppearance(save.character),
+    timeOfDay: isFiniteNumber(save.timeOfDay) ? save.timeOfDay : 0.04,
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
 }
 
 export function clearSave(): void {
   localStorage.removeItem(SAVE_KEY);
+  localStorage.removeItem(LEGACY_SAVE_KEY);
 }
 
-function migrate(parsed: Partial<SaveGame>): SaveGame | null {
-  // Future versions land here. Unknown versions are ignored so a bad save
-  // cannot crash the title screen.
-  if (parsed.version === SAVE_VERSION) return null;
+function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
+  if (parsed.version === 1 || parsed.version === undefined) {
+    return {
+      ...parsed,
+      version: SAVE_VERSION,
+      timeOfDay: 0.04,
+    };
+  }
   return null;
 }

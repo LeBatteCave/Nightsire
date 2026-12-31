@@ -7,12 +7,17 @@ export class HUD {
   private bloodFill: HTMLElement;
   private lockHint: HTMLElement;
   private controls: HTMLElement;
+  private timeEl: HTMLElement;
+  private shelterEl: HTMLElement;
+  private burn: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "hud");
     const top = el("div", "hud-top");
     this.nameEl = el("div", "hud-name", "Vampire");
-    top.append(this.nameEl);
+    this.timeEl = el("div", "hud-time", "Night");
+    this.shelterEl = el("div", "hud-shelter", "Safe");
+    top.append(this.nameEl, this.timeEl, this.shelterEl);
 
     const bars = el("div", "hud-bars");
     bars.append(this.bar("Health", "health"));
@@ -20,13 +25,14 @@ export class HUD {
     this.healthFill = bars.querySelector(".health .bar-fill") as HTMLElement;
     this.bloodFill = bars.querySelector(".blood .bar-fill") as HTMLElement;
 
-    this.lockHint = el("div", "lock-hint", "Click to look around");
+    this.lockHint = el("div", "lock-hint", "Click to play · Drag to look · Q/E or arrows turn");
     this.controls = el(
       "div",
       "controls-hint",
-      "WASD move · Mouse look · Shift run · Space jump · Ctrl crouch · Esc pause",
+      "WASD move · Drag or mouse look · Q/E turn · Shift run · Space jump · Ctrl crouch · Esc pause",
     );
-    this.root.append(top, bars, this.lockHint, this.controls);
+    this.burn = el("div", "burn-overlay");
+    this.root.append(this.burn, top, bars, this.lockHint, this.controls);
     parent.append(this.root);
   }
 
@@ -34,11 +40,23 @@ export class HUD {
     this.root.hidden = !visible;
   }
 
-  update(name: string, health: number, blood: number, pointerLocked: boolean): void {
+  update(
+    name: string,
+    health: number,
+    blood: number,
+    looking: boolean,
+    timeLabel: string,
+    shelter: string,
+    burning: boolean,
+  ): void {
     this.nameEl.textContent = name;
     this.healthFill.style.width = `${Math.max(0, Math.min(100, health))}%`;
     this.bloodFill.style.width = `${Math.max(0, Math.min(100, blood))}%`;
-    this.lockHint.hidden = pointerLocked;
+    this.lockHint.hidden = looking;
+    this.timeEl.textContent = timeLabel;
+    this.shelterEl.textContent = shelter;
+    this.shelterEl.classList.toggle("danger", burning);
+    this.burn.style.opacity = burning ? "1" : "0";
   }
 
   private bar(label: string, kind: string): HTMLElement {
