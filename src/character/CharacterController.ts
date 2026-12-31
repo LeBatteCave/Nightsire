@@ -32,8 +32,6 @@ export class CharacterController {
   private attackTimer = 0;
   private hurtTimer = 0;
   private readonly radius = 0.38;
-  runBoost = 1;
-  dashTimer = 0;
 
   constructor(
     private readonly model: CharacterModel,
@@ -80,12 +78,6 @@ export class CharacterController {
     }
     this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);
     this.dodging = this.dodgeTimer > 0;
-    this.dashTimer = Math.max(0, this.dashTimer - dt);
-    if (this.dashTimer > 0) {
-      this.position.x += Math.sin(this.facing) * 16 * dt;
-      this.position.z += Math.cos(this.facing) * 16 * dt;
-    }
-
     const wishX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const wishZ = (input.back ? 1 : 0) - (input.forward ? 1 : 0);
     const wish = new THREE.Vector3(wishX, 0, wishZ);
@@ -98,7 +90,7 @@ export class CharacterController {
 
     const waterSlow = this.world.inWater(this.position.x, this.position.z) ? 0.62 : 1;
     const moveSpeed =
-      (this.crouching ? CROUCH_SPEED : this.running ? RUN_SPEED * this.runBoost : WALK_SPEED) * waterSlow * moveScale(this.blood) * (this.feeding ? 0 : 1);
+      (this.crouching ? CROUCH_SPEED : this.running ? RUN_SPEED : WALK_SPEED) * waterSlow * moveScale(this.blood) * (this.feeding ? 0 : 1);
     this.speed = wish.lengthSq() > 0 ? moveSpeed : 0;
 
     if (this.speed > 0) {
@@ -156,14 +148,6 @@ export class CharacterController {
     else if (this.hurtTimer <= 0 && this.blood > 30) {
       this.health = Math.min(100, this.health + 1.2 * dt);
     }
-  }
-
-  tryDash(): boolean {
-    if (this.dashTimer > 0 || this.feeding || this.blood < 6) return false;
-    this.blood -= 6;
-    this.dashTimer = 0.22;
-    this.dodging = true;
-    return true;
   }
 
   feed(amount: number): void {

@@ -66,7 +66,7 @@ export class World {
     return { x: nx, z: nz };
   }
 
-  /** Creatures, tribe members, and fledglings cannot enter the ship's bubble. */
+  /** Creatures and tribe members cannot enter the ship's bubble. */
   blockOutsiders(x: number, z: number, radius: number): { x: number; z: number } {
     return pushOutOfBubble(x, z, radius);
   }
