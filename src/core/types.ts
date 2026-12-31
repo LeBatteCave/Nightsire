@@ -1,4 +1,4 @@
-export type GameMode = "title" | "creator" | "playing" | "paused";
+export type GameMode = "title" | "creator" | "playing" | "paused" | "powers";
 
 export type BodyBuild = "slender" | "balanced" | "powerful" | "gaunt";
 export type FaceShape = "sharp" | "soft" | "ancient" | "noble";
@@ -38,6 +38,14 @@ export interface SaveGame {
   player: PlayerSave;
   camera: CameraSave;
   timeOfDay: number;
+  progress: {
+    xp: number;
+    level: number;
+    points: number;
+    powers: string[];
+    influence: number;
+    explored: string[];
+  };
 }
 
 export interface AnimState {
