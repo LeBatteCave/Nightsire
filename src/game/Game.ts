@@ -168,7 +168,9 @@ export class Game {
     this.pause.setNudity(this.nudity);
     this.ageGate = new AgeGate(uiRoot, () => this.acceptAge());
     this.eraCard = new EraCard(uiRoot, () => this.closeEraCard());
-    this.hud = new HUD(uiRoot);
+    this.canvas.tabIndex = 0;
+    this.canvas.addEventListener("pointerdown", () => this.canvas.focus());
+    this.hud = new HUD(uiRoot, () => this.toggleGameMenu());
     this.inventory = new GameMenu(uiRoot, this.campLife, this.progress, (recipe) => {
       if (!this.controller) return;
       const message = this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
@@ -392,7 +394,8 @@ export class Game {
       }
     } else {
       this.input.poll();
-      this.input.consumePause();
+      if (this.mode === "paused" && this.input.consumePause()) this.resume();
+      else this.input.consumePause();
       this.input.consumeJump();
     }
     if (pausedAtStart && this.mode === "paused" && pad.pausePressed) this.resume();
@@ -441,6 +444,7 @@ export class Game {
     }
     if (this.input.consumeInventory() || pad.inventoryPressed) {
       this.inventory.setOpen(true, "inventory");
+      this.input.exitPointerLock();
       return;
     }
     if (this.input.consumePause() || pad.pausePressed) {
@@ -973,7 +977,19 @@ export class Game {
     this.introOverlay.hidden = true;
     this.hud.setVisible(true);
     this.hud.showMenuHints();
+    this.canvas.focus();
     this.input.requestPointerLock();
+  }
+
+  private toggleGameMenu(): void {
+    if (this.mode !== "playing") return;
+    if (this.inventory.open) {
+      this.inventory.setOpen(false);
+      this.canvas.focus();
+      return;
+    }
+    this.inventory.setOpen(true, "inventory");
+    this.input.exitPointerLock();
   }
 
   private pauseGame(): void {

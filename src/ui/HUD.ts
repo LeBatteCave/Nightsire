@@ -16,10 +16,11 @@ export class HUD {
   private noticeEl: HTMLElement;
   private tribeEl: HTMLElement;
   private menuHint: HTMLElement;
+  private menuButton: HTMLButtonElement;
   private hintTimer = 0;
   private hintKind = "";
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, onMenu: () => void) {
     this.root = el("div", "hud");
     const top = el("div", "hud-top");
     this.nameEl = el("div", "hud-name", "Vampire");
@@ -47,7 +48,14 @@ export class HUD {
     this.tribeEl = el("div", "tribe-panel");
     this.menuHint = el("div", "menu-hint");
     this.menuHint.hidden = true;
-    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.tribeEl, this.promptEl, this.causeEl, this.lockHint, this.controls, this.menuHint);
+    this.menuButton = el("button", "menu-icon", "Menu");
+    this.menuButton.type = "button";
+    this.menuButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onMenu();
+    });
+    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.tribeEl, this.promptEl, this.causeEl, this.lockHint, this.controls, this.menuHint, this.menuButton);
     parent.append(this.root);
   }
 
@@ -119,8 +127,8 @@ export class HUD {
 }
 
 function hintLine(kind: "keyboard" | "xbox" | "ps5" | "pad"): string {
-  if (kind === "ps5") return "Touchpad menu · Options pause · Square attack · Triangle feed · R1 gather";
+  if (kind === "ps5") return "Touchpad or Create menu · Options pause · Square attack · Triangle feed · R1 gather";
   if (kind === "xbox") return "View menu · Menu pause · X attack · Y feed · RB gather";
-  if (kind === "pad") return "View or touchpad menu · Start pause · Attack · Feed · Gather";
-  return "Tab menu · Esc pause · F claw · R feed · G gather · I inventory";
+  if (kind === "pad") return "View, Create, or touchpad menu · Start pause · Attack · Feed · Gather";
+  return "Tab/I menu · Esc pause · F claw · R feed · G gather";
 }

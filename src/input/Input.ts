@@ -108,9 +108,10 @@ export class KeyboardMouseInput implements InputSource {
     if (event.code === "KeyF") this.attackQueued = true;
     if (event.code === "KeyR") this.feedQueued = true;
     if (event.code === "KeyG") this.gatherQueued = true;
-    if (event.code === "KeyI" || event.code === "Tab") {
+    if (event.code === "KeyI" || event.code === "Tab" || event.key === "Tab") {
       this.inventoryQueued = true;
-      if (event.code === "Tab") event.preventDefault();
+      event.preventDefault();
+      event.stopPropagation();
     }
     if (event.code === "KeyX" || event.code === "AltLeft" || event.code === "AltRight") {
       this.dodgeQueued = true;
@@ -194,8 +195,8 @@ export class KeyboardMouseInput implements InputSource {
 
   attach(target: HTMLElement): void {
     this.target = target;
-    window.addEventListener("keydown", this.onKeyDown);
-    window.addEventListener("keyup", this.onKeyUp);
+    document.addEventListener("keydown", this.onKeyDown, true);
+    document.addEventListener("keyup", this.onKeyUp, true);
     window.addEventListener("pointermove", this.onPointerMove);
     window.addEventListener("pointerup", this.onPointerUp);
     window.addEventListener("pointercancel", this.onPointerUp);
@@ -207,8 +208,8 @@ export class KeyboardMouseInput implements InputSource {
   }
 
   detach(): void {
-    window.removeEventListener("keydown", this.onKeyDown);
-    window.removeEventListener("keyup", this.onKeyUp);
+    document.removeEventListener("keydown", this.onKeyDown, true);
+    document.removeEventListener("keyup", this.onKeyUp, true);
     window.removeEventListener("pointermove", this.onPointerMove);
     window.removeEventListener("pointerup", this.onPointerUp);
     window.removeEventListener("pointercancel", this.onPointerUp);
@@ -279,6 +280,10 @@ export class KeyboardMouseInput implements InputSource {
     const value = this.inventoryQueued;
     this.inventoryQueued = false;
     return value;
+  }
+
+  queueInventory(): void {
+    this.inventoryQueued = true;
   }
 
   setLookEnabled(enabled: boolean): void {

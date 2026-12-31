@@ -40,7 +40,7 @@ The built files are in `dist/` and can be hosted as a static site.
 | Feed | R, when close to prey |
 | Dodge | X or Alt |
 | Gather or search a tent | G |
-| Game menu | Tab, or I. Controller: Xbox View, or PS5 touchpad |
+| Game menu | Tab or I. Controller: Xbox View, or PS5 touchpad or Create. A Menu button is also on screen. |
 | Pause | Esc. Controller: Start or Options |
 | Skip the origin scene | Space or Esc. Controller: A |
 | Turn the character in the creator | Drag on the preview |

@@ -548,6 +548,7 @@ input {
   place-items: center;
   background: rgba(4, 3, 6, 0.55);
   pointer-events: auto;
+  z-index: 4;
 }
 
 .inventory-screen[hidden] {
@@ -557,6 +558,20 @@ input {
 .menu-tabs {
   justify-content: center;
   margin: 10px 0;
+}
+
+.menu-icon {
+  position: absolute;
+  top: 52px;
+  right: 18px;
+  z-index: 6;
+  pointer-events: auto;
+  border: 1px solid var(--line);
+  background: rgba(4, 3, 6, 0.78);
+  color: var(--text);
+  font: inherit;
+  padding: 6px 10px;
+  cursor: pointer;
 }
 
 .menu-hint {
