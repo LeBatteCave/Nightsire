@@ -4,11 +4,11 @@ import { terrainHeight } from "../world/Height";
 /** Center of the world map. The crashed ship sits here. */
 export const CRASH = { x: 0, z: 0 };
 
-/** About the size of a small house. Only the first vampire may cross it. */
-export const BUBBLE_RADIUS = 5.2;
+/** About twice the old house-sized bubble. Only the first vampire may cross it. */
+export const BUBBLE_RADIUS = 10.4;
 
 /** New games start beside the ship, outside the bubble. */
-export const SHIP_SPAWN = { x: 7.6, z: 1.1 };
+export const SHIP_SPAWN = { x: 12.7, z: 1.8 };
 
 export function insideBubble(x: number, z: number): boolean {
   return Math.hypot(x - CRASH.x, z - CRASH.z) < BUBBLE_RADIUS;

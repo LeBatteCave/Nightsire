@@ -18,7 +18,7 @@ export class OriginIntro {
     this.crash.setMistVisible(false);
     this.crash.ship.position.y = 16;
     const ground = terrainHeight(CRASH.x, CRASH.z);
-    this.actor.root.position.set(CRASH.x - 8.4, ground, CRASH.z + 6.2);
+    this.actor.root.position.set(CRASH.x - 12.6, ground, CRASH.z + 8.4);
     this.actor.root.rotation.y = 0.6;
     this.actor.root.visible = true;
   }
