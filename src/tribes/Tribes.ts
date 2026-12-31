@@ -5,6 +5,9 @@ import { animateCreature, createCreatureModel } from "../creatures/CreatureModel
 import type { PlayerPresence } from "../creatures/Wildlife";
 import {
   CAMP_SITES,
+  sizeForPopulation,
+  sizeLabel,
+  tentCount,
   ERAS,
   mythFromAttitude,
   mythLabel,
@@ -73,7 +76,7 @@ export function defaultTribes(): TribeSave[] {
     id: camp.id,
     fear: 18,
     reverence: 8,
-    population: 6,
+    population: camp.population,
     stage: 0,
     age: 0,
     myth: "none" as Myth,
@@ -106,7 +109,7 @@ export class Tribes {
         id: camp.id,
         fear: 16,
         reverence: 8,
-        population: 6,
+        population: camp.population,
         stage: 0,
         age: 0,
         myth: "none" as Myth,
@@ -125,6 +128,10 @@ export class Tribes {
       age: tribe.age,
       myth: tribe.myth,
     }));
+  }
+
+  camps(): { id: string; x: number; z: number; population: number }[] {
+    return this.tribes.map((tribe) => ({ id: tribe.id, x: tribe.x, z: tribe.z, population: tribe.population }));
   }
 
   summary(): { id: string; fear: number; reverence: number; population: number; stage: number; members: number; myth: Myth; name: string }[] {
@@ -159,7 +166,7 @@ export class Tribes {
     this.eraIndex = eraIndex;
     for (const tribe of this.tribes) {
       tribe.myth = mythFromAttitude(tribe.fear, tribe.reverence);
-      tribe.population = Math.min(era.populationCap, Math.max(tribe.population, 6));
+      tribe.population = Math.min(era.populationCap, Math.max(1, tribe.population));
       this.rebuildCamp(tribe);
       this.restyleMembers(tribe);
       this.syncMembers(tribe);
@@ -172,7 +179,7 @@ export class Tribes {
         id: camp.id,
         fear: 16,
         reverence: 10,
-        population: 6,
+        population: camp.population,
         stage: 1,
         age: 0,
         myth: "spirit",
@@ -262,7 +269,7 @@ export class Tribes {
       const distCamp = Math.hypot(tribe.x - player.x, tribe.z - player.z);
       if (distCamp < 16) {
         const myth = mythLabel(tribe.myth);
-        panel = `${tribe.name} · People ${tribe.population} · Fear ${Math.round(tribe.fear)} · Reverence ${Math.round(tribe.reverence)} · ${this.era.name}${myth ? ` · ${myth}` : ""}`;
+        panel = `${tribe.name} · ${sizeLabel(sizeForPopulation(tribe.population))} · People ${tribe.population} · Fear ${Math.round(tribe.fear)} · Reverence ${Math.round(tribe.reverence)} · ${this.era.name}${myth ? ` · ${myth}` : ""}`;
       }
       if (tribe.offering && tribe.offeringReady && distCamp < 3.2) {
         tribe.offering.visible = false;
@@ -480,7 +487,7 @@ export class Tribes {
     const light = new THREE.PointLight(0xff8a3a, 1.2, 11, 1.6);
     light.position.y = 0.9;
     tribe.camp.add(light);
-    const shelters = 2 + tribe.stage + (this.era.shelters === "village" ? 2 : this.era.shelters === "huts" ? 1 : 0);
+    const shelters = tentCount(tribe.population);
     for (let i = 0; i < shelters; i += 1) {
       const hut = this.era.shelters !== "tents";
       const shelter = hut

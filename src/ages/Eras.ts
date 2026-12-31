@@ -2,12 +2,34 @@ export type Myth = "none" | "god" | "demon" | "spirit";
 export type ShelterStyle = "tents" | "huts" | "village";
 export type ToolStyle = "stone" | "spear" | "fine";
 
+export type TribeSize = "solo" | "small" | "medium" | "large";
+
 export interface CampSite {
   id: string;
   name: string;
   x: number;
   z: number;
   fromEra: number;
+  size: TribeSize;
+  population: number;
+}
+
+export function tentCount(population: number): number {
+  return Math.max(1, Math.ceil(population / 2));
+}
+
+export function sizeLabel(size: TribeSize): string {
+  if (size === "solo") return "Solo";
+  if (size === "small") return "Small";
+  if (size === "medium") return "Medium";
+  return "Large";
+}
+
+export function sizeForPopulation(population: number): TribeSize {
+  if (population <= 1) return "solo";
+  if (population <= 3) return "small";
+  if (population <= 6) return "medium";
+  return "large";
 }
 
 export interface EraDef {
@@ -108,11 +130,12 @@ export const ERAS: EraDef[] = [
 ];
 
 export const CAMP_SITES: CampSite[] = [
-  { id: "river", name: "River camp", x: 35, z: -33, fromEra: 0 },
-  { id: "west", name: "West camp", x: -72, z: 36, fromEra: 0 },
-  { id: "east", name: "East camp", x: 84, z: -48, fromEra: 0 },
-  { id: "north", name: "North camp", x: -18, z: -88, fromEra: 2 },
-  { id: "south", name: "South village", x: 36, z: 74, fromEra: 3 },
+  { id: "river", name: "River camp", x: 35, z: -33, fromEra: 0, size: "solo", population: 1 },
+  { id: "west", name: "West camp", x: -72, z: 36, fromEra: 0, size: "small", population: 3 },
+  { id: "east", name: "East camp", x: 84, z: -48, fromEra: 0, size: "medium", population: 5 },
+  { id: "hollow", name: "Hollow camp", x: -40, z: 50, fromEra: 0, size: "large", population: 8 },
+  { id: "north", name: "North camp", x: -18, z: -88, fromEra: 2, size: "medium", population: 6 },
+  { id: "south", name: "South village", x: 36, z: 74, fromEra: 3, size: "large", population: 9 },
 ];
 
 export function eraIndex(id: string): number {

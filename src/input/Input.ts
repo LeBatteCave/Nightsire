@@ -85,6 +85,8 @@ export class KeyboardMouseInput implements InputSource {
   private jumpQueued = false;
   private attackQueued = false;
   private feedQueued = false;
+  private gatherQueued = false;
+  private inventoryQueued = false;
   private dodgeQueued = false;
   private locked = false;
   private dragging = false;
@@ -105,6 +107,8 @@ export class KeyboardMouseInput implements InputSource {
     }
     if (event.code === "KeyF") this.attackQueued = true;
     if (event.code === "KeyR") this.feedQueued = true;
+    if (event.code === "KeyG") this.gatherQueued = true;
+    if (event.code === "KeyI") this.inventoryQueued = true;
     if (event.code === "KeyX" || event.code === "AltLeft" || event.code === "AltRight") {
       this.dodgeQueued = true;
       event.preventDefault();
@@ -259,6 +263,18 @@ export class KeyboardMouseInput implements InputSource {
   consumeJump(): boolean {
     const value = this.jumpQueued;
     this.jumpQueued = false;
+    return value;
+  }
+
+  consumeGather(): boolean {
+    const value = this.gatherQueued;
+    this.gatherQueued = false;
+    return value;
+  }
+
+  consumeInventory(): boolean {
+    const value = this.inventoryQueued;
+    this.inventoryQueued = false;
     return value;
   }
 

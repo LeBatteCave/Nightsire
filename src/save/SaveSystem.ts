@@ -1,7 +1,7 @@
 import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -50,6 +50,7 @@ export function loadSave(): SaveGame | null {
       progress: sanitizeProgress(migrated.progress),
       tribes: sanitizeTribes(migrated.tribes),
       ages: sanitizeAges(migrated.ages),
+      camp: sanitizeCamp(migrated.camp),
     };
     if (upgraded) writeSave(save);
     return save;
@@ -66,9 +67,10 @@ export function writeSave(save: SaveGame): void {
     character: sanitizeAppearance(save.character),
     timeOfDay: isFiniteNumber(save.timeOfDay) ? save.timeOfDay : 0.04,
     progress: sanitizeProgress(save.progress),
-    tribes: sanitizeTribes(save.tribes),
-    ages: sanitizeAges(save.ages),
-  };
+      tribes: sanitizeTribes(save.tribes),
+      ages: sanitizeAges(save.ages),
+      camp: sanitizeCamp(save.camp),
+    };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
 }
 
@@ -118,9 +120,20 @@ function sanitizeAges(ages: SaveGame["ages"] | undefined): SaveGame["ages"] {
   };
 }
 
+function sanitizeCamp(camp: SaveGame["camp"] | undefined): NonNullable<SaveGame["camp"]> {
+  return {
+    inventory: camp?.inventory && typeof camp.inventory === "object" ? camp.inventory : {},
+    looted: Array.isArray(camp?.looted) ? camp.looted.filter((id) => typeof id === "string") : [],
+    picked: Array.isArray(camp?.picked) ? camp.picked.filter((id) => typeof id === "string") : [],
+    built: Array.isArray(camp?.built)
+      ? camp.built.filter((item) => item && typeof item.id === "string" && isFiniteNumber(item.x) && isFiniteNumber(item.z))
+      : [],
+  };
+}
+
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
   const ages = { eraId: "dawn", daysPassed: 0, deeds: 0, seenEra: "dawn" };
-  if (parsed.version === 8) {
+  if (parsed.version === 9 || parsed.version === 8) {
     return {
       ...parsed,
       version: SAVE_VERSION,

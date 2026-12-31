@@ -33,6 +33,8 @@ import { EraCard } from "../ui/EraCard";
 import { AgeGate } from "../ui/AgeGate";
 import { Gore } from "../survival/Gore";
 import { acknowledgeAge, ageAcknowledged, loadGore, loadNudity, saveGore, saveNudity, type GoreLevel } from "../settings/Content";
+import { CampLife } from "../camp/CampLife";
+import { InventoryPanel } from "../ui/InventoryPanel";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -73,6 +75,8 @@ export class Game {
   private fxTime = 0;
   private readonly wildlife = new Wildlife(this.world);
   private readonly tribes = new Tribes(this.world);
+  private readonly campLife = new CampLife();
+  private inventory!: InventoryPanel;
   private readonly ages = new Ages();
   private eraCard: EraCard;
   private ageGate: AgeGate;
@@ -121,6 +125,7 @@ export class Game {
     this.worldScene.add(this.world.chunks.group);
     this.worldScene.add(this.wildlife.group);
     this.worldScene.add(this.tribes.group);
+    this.worldScene.add(this.campLife.group);
     this.worldScene.add(this.world.crash.group);
     this.worldScene.add(this.gore.group);
     this.worldScene.add(this.atmosphere.group);
@@ -162,6 +167,11 @@ export class Game {
     this.ageGate = new AgeGate(uiRoot, () => this.acceptAge());
     this.eraCard = new EraCard(uiRoot, () => this.closeEraCard());
     this.hud = new HUD(uiRoot);
+    this.inventory = new InventoryPanel(uiRoot, this.campLife, (recipe) => {
+      if (!this.controller) return;
+      const message = this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
+      this.progress.show(message);
+    });
     this.introOverlay = document.createElement("div");
     this.introOverlay.className = "intro-overlay";
     this.introOverlay.hidden = true;
@@ -404,6 +414,20 @@ export class Game {
   }
 
   private updatePlaying(dt: number, pad: PadFrame): void {
+    if (this.inventory.open) {
+      if (this.input.consumePause() || pad.pausePressed || pad.backPressed || this.input.consumeInventory() || pad.inventoryPressed) {
+        this.inventory.setOpen(false);
+        return;
+      }
+      if (pad.navY !== 0) this.inventory.move(pad.navY > 0 ? 1 : -1);
+      if (pad.confirmPressed) this.inventory.craftSelected();
+      this.input.poll();
+      return;
+    }
+    if (this.input.consumeInventory() || pad.inventoryPressed) {
+      this.inventory.setOpen(true);
+      return;
+    }
     if (this.input.consumePause() || pad.pausePressed) {
       this.pauseGame();
       return;
@@ -429,6 +453,12 @@ export class Game {
     this.checkEra();
     if (this.mode !== "playing") return;
     this.applySunlight(dt);
+    if (this.input.consumeGather() || pad.gatherPressed) {
+      const found = this.campLife.interact(this.controller.position.x, this.controller.position.z);
+      if (found) this.progress.show(found);
+    }
+    const lootHint = this.campLife.hint(this.controller.position.x, this.controller.position.z);
+    if (lootHint && !this.feedPrompt) this.feedPrompt = lootHint;
     this.updateSurvival(dt, state);
     this.follow.update(this.controller.position, this.controller.lookHeight(), dt);
     if (this.faceHold > 0) {
@@ -441,7 +471,8 @@ export class Game {
         this.controller.position.y + 2.1,
         this.controller.position.z,
       );
-      this.playerLight.intensity = this.skyState?.isNight ? 0.85 : 0.22;
+      const night = this.skyState?.isNight ?? true;
+      this.playerLight.intensity = this.campLife.hasTorch() ? (night ? 1.6 : 0.4) : night ? 0.85 : 0.22;
     }
     this.atmosphere.update(
       dt,
@@ -649,6 +680,7 @@ export class Game {
     if (!SUNLIGHT_DAMAGE_ENABLED) {
       if (this.shelter === "cave") return "Cave";
       if (this.shelter === "ship") return "Ship shelter";
+      if (this.controller && this.campLife.nearFire(this.controller.position.x, this.controller.position.z)) return "Fire pit";
       return this.skyState?.label ?? "Night";
     }
     if (this.shelter === "sun") return "Direct sun";
@@ -828,6 +860,7 @@ export class Game {
     this.wildlife.reset();
     this.ages.reset();
     this.tribes.reset(undefined, this.ages.current(), this.ages.index());
+    this.campLife.reset(this.tribes.camps());
     this.vampireHold = 0;
     this.spawnPlayer(SHIP_SPAWN.x, 0, SHIP_SPAWN.z, Math.atan2(-SHIP_SPAWN.x, -SHIP_SPAWN.z), 100, 100);
     this.startIntro();
@@ -855,6 +888,7 @@ export class Game {
       this.ages.current(),
       this.ages.index(),
     );
+    this.campLife.reset(this.tribes.camps(), save.camp as never);
     this.vampireHold = 0;
     this.spawnPlayer(
       save.player.x,
@@ -954,6 +988,7 @@ export class Game {
       progress: this.progress.toSave(),
       tribes: this.tribes.toSave(),
       ages: this.ages.toSave(),
+      camp: this.campLife.toSave(),
     };
     writeSave(save);
     if (this.mode === "paused") this.pause.showSaved();
@@ -965,6 +1000,7 @@ export class Game {
       const next = this.ages.consider();
       if (!next) break;
       this.tribes.applyEra(next, this.ages.index(), this.tribes.toSave());
+      this.campLife.reset(this.tribes.camps(), this.campLife.toSave());
       changed = true;
     }
     if (!changed) {
