@@ -54,7 +54,7 @@ Phone and touch controls are planned later. Input is kept in its own module so t
 
 ## World
 
-The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full day lasts about four minutes. New games start at night. Sunlight does not drain health in this build.
+The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full cycle lasts 60 real minutes: about 20 minutes of daylight, including dawn and dusk, and about 40 minutes of night. Those lengths live in `DAY_NIGHT` in `src/world/DayNight.ts`. New games start at night. Sunlight does not drain health in this build.
 
 A new game begins in Year 0. After the character creator, a short scene shows a crimson crystal fall from the sky and crush a village at the center of the map. Everyone there dies except the player character. A red mist leaves the crystal, drifts among animals and plants, and when the character makes a sound the mist enters them. The scene can be skipped. Play then starts beside the crystal, in the destroyed village. The crystal stays at the center of the map, on dry ground, with walkable paths out to the rest of the land. A bubble of 13.9 m surrounds it. From outside the bubble looks like nothing. Only you can enter. Beasts and tribe members stay outside. Inside, you are safe from the sun, and a faint edge shows where that safety ends. Building is allowed only inside that bubble, except the sleeping fur, which can be placed anywhere. Older saves keep the place where you saved.
 
