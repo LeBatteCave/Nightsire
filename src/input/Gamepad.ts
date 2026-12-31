@@ -85,7 +85,7 @@ export class GamepadInput {
       feedPressed: just(3),
       dodgePressed: just(4),
       gatherPressed: just(5),
-      inventoryPressed: just(8) || just(17),
+      inventoryPressed: menuPressed(down, this.previous),
       pausePressed: just(9),
       kind: padKind(pad.id),
       confirmPressed: just(0),
@@ -122,6 +122,15 @@ export class GamepadInput {
     }
     return null;
   }
+}
+
+/** Button 8 is Xbox View and PS5 Create/Share. Touchpad click is often missing, but when present it is 16 or 17. */
+function menuPressed(down: Set<number>, previous: Set<number>): boolean {
+  for (const index of down) {
+    if (index !== 8 && index < 16) continue;
+    if (!previous.has(index)) return true;
+  }
+  return false;
 }
 
 function padKind(id: string): PadFrame["kind"] {

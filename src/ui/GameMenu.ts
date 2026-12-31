@@ -36,7 +36,7 @@ export class GameMenu {
       tabRow.append(btn);
     }
     this.body = el("div", "inventory-list");
-    panel.append(tabRow, this.body, el("p", "hint", "Tab, View, or touchpad closes. Left and right change tabs."));
+    panel.append(tabRow, this.body, el("p", "hint", "Tab, I, View, Create, or touchpad closes. Left and right change tabs."));
     this.root.append(panel);
     parent.append(this.root);
     this.root.hidden = true;
