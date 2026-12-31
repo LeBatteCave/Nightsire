@@ -46,6 +46,7 @@ interface Member {
   facing: number;
   health: number;
   state: "routine" | "flee" | "hide" | "fight" | "worship" | "rite" | "down" | "fed";
+  attackCd: number;
   model: THREE.Group;
   spear: THREE.Mesh;
   torch: THREE.Mesh;
@@ -282,11 +283,14 @@ export class Tribes {
         rite = riteNow.text;
         playerDamage += riteNow.damage;
       }
+      let spearHit = 0;
       for (const member of tribe.members) {
         if (member.state === "fed") continue;
-        playerDamage += this.think(member, tribe, dt, player, night);
+        const swing = this.think(member, tribe, dt, player, night);
+        if (swing > 0 && spearHit === 0) spearHit = swing;
         this.place(member, night);
       }
+      playerDamage += spearHit;
       const target = this.feedCandidate(tribe, player);
       if (target && !feedPrompt) feedPrompt = "Press R to feed on the proto-human";
       if (feed && target) {
@@ -317,6 +321,7 @@ export class Tribes {
   }
 
   private think(member: Member, tribe: Tribe, dt: number, player: PlayerPresence, night: boolean): number {
+    member.attackCd = Math.max(0, member.attackCd - dt);
     if (member.health <= 0) {
       member.state = "down";
       member.model.rotation.z = Math.PI / 2;
@@ -401,7 +406,8 @@ export class Tribes {
 
     const armed = member.role === "hunter" || member.role === "watchman" || member.state === "fight" || tribe.stage >= 1 || this.era.tool !== "stone";
     member.spear.visible = armed;
-    if (member.state === "fight" && dist < 1.8 && !player.dodging) {
+    if (member.state === "fight" && dist < 1.8 && !player.dodging && member.attackCd <= 0) {
+      member.attackCd = 1.15;
       const bonus = this.era.tool === "fine" ? 10 : this.era.tool === "spear" || tribe.stage >= 1 ? 8 : 6;
       return member.role === "watchman" ? bonus + 1 : bonus;
     }
@@ -589,6 +595,7 @@ export class Tribes {
       facing: 0,
       health: role === "elder" || role === "shaman" ? 40 : 32,
       state: "routine",
+      attackCd: 0,
       model,
       spear,
       torch,

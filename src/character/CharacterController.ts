@@ -31,6 +31,8 @@ export class CharacterController {
   private dodgeTimer = 0;
   private attackTimer = 0;
   private hurtTimer = 0;
+  private lastSafeX = 0;
+  private lastSafeZ = 0;
   private readonly radius = 0.38;
 
   constructor(
@@ -56,6 +58,7 @@ export class CharacterController {
     this.attackTimer = 0;
     this.hurtTimer = 0;
     this.snapToGround();
+    this.rememberSafe();
     this.syncModel();
   }
 
@@ -102,6 +105,10 @@ export class CharacterController {
     const resolved = this.world.resolveMove(this.position.x, this.position.z, this.radius);
     this.position.x = resolved.x;
     this.position.z = resolved.z;
+    if (!Number.isFinite(this.position.x) || !Number.isFinite(this.position.z)) {
+      this.position.x = this.lastSafeX;
+      this.position.z = this.lastSafeZ;
+    }
 
     if (jumpPressed && this.grounded && !this.crouching) {
       this.velocityY = JUMP_SPEED;
@@ -119,6 +126,10 @@ export class CharacterController {
       this.grounded = false;
     }
 
+    if (!Number.isFinite(this.position.y)) this.snapToGround();
+    if (Number.isFinite(this.position.x) && Number.isFinite(this.position.z) && Number.isFinite(this.position.y)) {
+      this.rememberSafe();
+    }
     this.syncModel();
     this.model.update(dt, {
       speed: this.speed,
@@ -174,7 +185,13 @@ export class CharacterController {
   }
 
   private snapToGround(): void {
-    this.position.y = this.world.groundHeight(this.position.x, this.position.z);
+    const ground = this.world.groundHeight(this.position.x, this.position.z);
+    this.position.y = Number.isFinite(ground) ? ground : 0;
+  }
+
+  private rememberSafe(): void {
+    this.lastSafeX = this.position.x;
+    this.lastSafeZ = this.position.z;
   }
 
   private syncModel(): void {
