@@ -2,7 +2,9 @@
 
 Nightsire is a stylized 3D browser game. You play the first vampire, near the beginning of time, before humans have fully become human.
 
-This build includes the title screen, character creator, the Year 0 origin, a prehistoric open world, vampire survival, tribes, and the ages. The first vampire looks human until feeding or combat. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now. The day and night cycle still runs. In the story the sun is deadly; the crashed ship keeps a safe space around it.
+This build includes an 18+ warning, the title screen, character creator, the Year 0 origin, a prehistoric open world, vampire survival, tribes, and the ages. The first vampire looks human until feeding or combat. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now. The day and night cycle still runs. In the story the sun is deadly; the crashed ship keeps a safe space around it.
+
+The game is for adults. It includes blood, gore, violence, and non-sexual nudity. The warning is remembered in this browser. Pause has Blood & gore (Full or Reduced, default Full) and Nudity (On or Off, default On). Children in the camps always wear a hide wrap.
 
 ## Play
 
@@ -66,7 +68,7 @@ Time moves through ages: the Dawn era, the Stone tools era, the Fire and tribes 
 
 Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, the tribes, and the current age. Older saves are upgraded automatically. They keep the saved position, and they drop removed powers, Influence, and fledglings. The ship and its bubble are part of the world, so a continued game still finds them.
 
-The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the default. The choice is remembered in this browser.
+The pause menu also has Graphics (Low, Medium, or High), Blood & gore, and Nudity. If no graphics choice is saved, a smaller computer starts on Low and otherwise on Medium. These choices are remembered in this browser.
 
 ## Project layout
 

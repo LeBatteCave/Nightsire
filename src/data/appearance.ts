@@ -1,6 +1,7 @@
 import type {
   BodyBuild,
   CharacterAppearance,
+  Clothing,
   FaceShape,
   FangStyle,
   HairStyle,
@@ -84,7 +85,14 @@ export const DEFAULT_APPEARANCE: CharacterAppearance = {
   hairColor: "black",
   eyeColor: "glow-crimson",
   fangStyle: "classic",
+  clothing: "wrap",
 };
+
+export const CLOTHING: { id: CharacterAppearance["clothing"]; label: string }[] = [
+  { id: "none", label: "None" },
+  { id: "wrap", label: "Wrap" },
+  { id: "hide", label: "Hide" },
+];
 
 export function colorById(list: ColorOption[], id: string, fallback: number): ColorOption {
   return list.find((item) => item.id === id) ?? { id, label: id, color: fallback };
@@ -115,5 +123,6 @@ export function sanitizeAppearance(raw: Partial<CharacterAppearance> | undefined
   if (HAIR_COLORS.some((item) => item.id === raw.hairColor)) next.hairColor = raw.hairColor!;
   if (EYE_COLORS.some((item) => item.id === raw.eyeColor)) next.eyeColor = raw.eyeColor!;
   if (FANG_STYLES.some((item) => item.id === raw.fangStyle)) next.fangStyle = raw.fangStyle!;
+  if (CLOTHING.some((item) => item.id === raw.clothing)) next.clothing = raw.clothing as Clothing;
   return next;
 }

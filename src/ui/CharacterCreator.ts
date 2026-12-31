@@ -6,6 +6,7 @@ import {
   FACE_SHAPES,
   FANG_STYLES,
   HAIR_COLORS,
+  CLOTHING,
   HAIR_STYLES,
   SKIN_TONES,
   type ColorOption,
@@ -81,6 +82,9 @@ export class CharacterCreator {
     }));
     right.append(this.choiceGroup("Fang style", FANG_STYLES, this.appearance.fangStyle, (id) => {
       this.appearance.fangStyle = id;
+    }));
+    right.append(this.choiceGroup("Clothing", CLOTHING, this.appearance.clothing, (id) => {
+      this.appearance.clothing = id;
     }));
     const previewGroup = el("div", "choice-group");
     previewGroup.append(el("span", "choice-label", "Feeding look"));
@@ -213,6 +217,7 @@ export class CharacterCreator {
       Face: this.appearance.face,
       "Hair style": this.appearance.hairStyle,
       "Fang style": this.appearance.fangStyle,
+      Clothing: this.appearance.clothing,
       "Skin tone": this.appearance.skinTone,
       "Hair color": this.appearance.hairColor,
       "Eye glow": this.appearance.eyeColor,

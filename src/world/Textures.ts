@@ -26,6 +26,39 @@ function noise(ctx: CanvasRenderingContext2D, size: number, alpha: number, color
   ctx.globalAlpha = 1;
 }
 
+function normalFrom(source: THREE.CanvasTexture): THREE.CanvasTexture {
+  const image = source.image as HTMLCanvasElement;
+  const size = image.width;
+  const src = image.getContext("2d")!.getImageData(0, 0, size, size).data;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const out = ctx.createImageData(size, size);
+  const heightAt = (x: number, y: number) => {
+    const i = (((y + size) % size) * size + ((x + size) % size)) * 4;
+    return (src[i]! + src[i + 1]! + src[i + 2]!) / 3;
+  };
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = heightAt(x + 1, y) - heightAt(x - 1, y);
+      const dy = heightAt(x, y + 1) - heightAt(x, y - 1);
+      const i = (y * size + x) * 4;
+      out.data[i] = 128 - dx;
+      out.data[i + 1] = 128 - dy;
+      out.data[i + 2] = 255;
+      out.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.repeat.copy(source.repeat);
+  return texture;
+}
+
 export function grassTexture(): THREE.CanvasTexture {
   return canvasTexture((ctx, size) => {
     ctx.fillStyle = "#3d5a34";
@@ -73,6 +106,7 @@ let shared: {
   dirt: THREE.CanvasTexture;
   rock: THREE.CanvasTexture;
   water: THREE.CanvasTexture;
+  grassNormal: THREE.CanvasTexture;
 } | null = null;
 
 export function worldTextures() {
@@ -82,8 +116,11 @@ export function worldTextures() {
       dirt: dirtTexture(),
       rock: rockTexture(),
       water: waterNormalTexture(),
+      grassNormal: grassTexture(),
     };
+    shared.grassNormal = normalFrom(shared.grass);
     shared.grass.repeat.set(18, 18);
+    shared.grassNormal.repeat.set(18, 18);
     shared.dirt.repeat.set(18, 18);
     shared.rock.repeat.set(14, 14);
   }

@@ -57,6 +57,9 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
 export function loadQuality(): QualityLevel {
   const raw = localStorage.getItem(KEY);
   if (raw === "low" || raw === "medium" || raw === "high") return raw;
+  const cores = navigator.hardwareConcurrency || 4;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+  if (cores <= 4 || memory <= 4) return "low";
   return "medium";
 }
 

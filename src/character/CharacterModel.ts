@@ -60,6 +60,9 @@ export class CharacterModel {
   private halos: THREE.Mesh[] = [];
   private humanEye = new THREE.Color(0x4a2a22);
   private glowEye = new THREE.Color(0xff2a3a);
+  private clothBits: THREE.Object3D[] = [];
+  private bloodBits: THREE.Mesh[] = [];
+  private blood = 0;
   appearance: CharacterAppearance;
 
   get feedingLook(): number {
@@ -95,6 +98,8 @@ export class CharacterModel {
     this.fangs = [];
     this.eyeMats = [];
     this.halos = [];
+    this.clothBits = [];
+    this.bloodBits = [];
     this.disposeChildren(this.body);
     this.body.clear();
 
@@ -110,26 +115,29 @@ export class CharacterModel {
     const fangMat = std(0xf3efe6, { roughness: 0.35 });
 
     const hipY = 0.92 * scale.height;
-    const hips = mesh(new THREE.BoxGeometry(0.42 * scale.width, 0.22, 0.26), cloth, 0, hipY, 0);
+    const hips = mesh(new THREE.BoxGeometry(0.42 * scale.width, 0.22, 0.26), appearance.clothing === "none" ? skinMat : cloth, 0, hipY, 0);
     this.body.add(hips);
+    this.clothBits.push(hips);
 
     const torso = mesh(
       new THREE.BoxGeometry(0.5 * scale.width, 0.58 * scale.height, 0.28),
-      cloth,
+      appearance.clothing === "none" ? skinMat : cloth,
       0,
       hipY + 0.4 * scale.height,
       0,
     );
     this.body.add(torso);
+    this.clothBits.push(torso);
 
     const sash = mesh(
       new THREE.BoxGeometry(0.52 * scale.width, 0.1, 0.3),
-      wrap,
+      appearance.clothing === "none" ? skinMat : wrap,
       0,
       hipY + 0.18,
       0,
     );
     this.body.add(sash);
+    this.clothBits.push(sash);
 
     const neck = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 6), skinMat, 0, hipY + 0.74 * scale.height, 0);
     this.body.add(neck);
@@ -148,13 +156,44 @@ export class CharacterModel {
     this.body.add(this.leftLeg, this.rightLeg);
 
     this.root.scale.setScalar(1);
+    this.setClothed(appearance.clothing !== "none");
     this.applyReveal();
+    this.applyBlood();
+  }
+
+  setClothed(clothed: boolean): void {
+    const skin = colorById(SKIN_TONES, this.appearance.skinTone, 0xd5d0d4).color;
+    for (const bit of this.clothBits) {
+      if (!(bit instanceof THREE.Mesh)) continue;
+      const material = bit.material;
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+      material.color.set(clothed ? (this.appearance.clothing === "hide" ? 0x5a4030 : 0x2c242c) : skin);
+    }
+  }
+
+  addBlood(amount: number): void {
+    this.blood = Math.min(1, this.blood + amount);
+    this.applyBlood();
+  }
+
+  fadeBlood(dt: number, rate: number): void {
+    if (this.blood <= 0) return;
+    this.blood = Math.max(0, this.blood - rate * dt);
+    this.applyBlood();
+  }
+
+  private applyBlood(): void {
+    for (const bit of this.bloodBits) {
+      bit.visible = this.blood > 0.04;
+      const material = bit.material;
+      if (material instanceof THREE.MeshBasicMaterial) material.opacity = Math.min(0.85, this.blood);
+    }
   }
 
   update(dt: number, anim: AnimState): void {
     this.time += dt;
     const moving = anim.speed > 0.15 && anim.grounded;
-    const cadence = moving ? Math.max(6.5, anim.speed * 1.55) : 0;
+    const cadence = moving ? Math.max(6.5, anim.speed * (anim.running ? 1.85 : 1.55)) : 0;
     const stride = moving ? Math.min(0.85, 0.22 + anim.speed * 0.07) : 0;
     const swing = Math.sin(this.time * cadence) * stride;
     this.leftLeg.rotation.x = swing;
@@ -184,7 +223,8 @@ export class CharacterModel {
       this.leftArm.rotation.x = -0.35;
     }
     if (anim.feeding) {
-      this.body.rotation.x = 0.45;
+      this.body.rotation.x = 0.62;
+      this.body.position.y = -0.08 + Math.sin(this.time * 9) * 0.02;
       this.leftArm.rotation.x = -0.9;
       this.rightArm.rotation.x = -0.9;
     }
@@ -264,6 +304,15 @@ export class CharacterModel {
     }
 
     this.addFangs(head, fangMat);
+    const mouthBlood = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 6, 4),
+      new THREE.MeshBasicMaterial({ color: 0x6a1018, transparent: true, opacity: 0, depthWrite: false }),
+    );
+    mouthBlood.position.set(0, -0.08, 0.17);
+    mouthBlood.scale.set(1.3, 0.55, 0.5);
+    mouthBlood.visible = false;
+    head.add(mouthBlood);
+    this.bloodBits.push(mouthBlood);
     this.addHair(head, hairMat);
     head.add(mesh(new THREE.SphereGeometry(0.045, 6, 5), skinMat, -0.19, 0, 0));
     head.add(mesh(new THREE.SphereGeometry(0.045, 6, 5), skinMat, 0.19, 0, 0));
@@ -360,7 +409,7 @@ export class CharacterModel {
     arm.position.set(side * 0.32 * scale.width, hipY + 0.62 * scale.height, 0);
     const upper = mesh(
       new THREE.CylinderGeometry(0.055 * scale.limb, 0.06 * scale.limb, 0.32, 10),
-      cloth,
+      this.appearance.clothing === "none" ? skinMat : cloth,
       0,
       -0.16,
       0,
@@ -373,7 +422,15 @@ export class CharacterModel {
       0,
     );
     const hand = mesh(new THREE.BoxGeometry(0.08, 0.08, 0.1), skinMat, 0, -0.64, 0.02);
-    arm.add(upper, lower, hand);
+    const stain = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 6, 4),
+      new THREE.MeshBasicMaterial({ color: 0x6a1018, transparent: true, opacity: 0, depthWrite: false }),
+    );
+    stain.position.set(0, -0.64, 0.06);
+    stain.visible = false;
+    this.bloodBits.push(stain);
+    this.clothBits.push(upper);
+    arm.add(upper, lower, hand, stain);
     return arm;
   }
 
@@ -387,7 +444,7 @@ export class CharacterModel {
     leg.position.set(side * 0.12 * scale.width, 0.92 * scale.height, 0);
     const thigh = mesh(
       new THREE.CylinderGeometry(0.07 * scale.limb, 0.075 * scale.limb, 0.42, 10),
-      cloth,
+      this.appearance.clothing === "none" ? skinMat : cloth,
       0,
       -0.22,
       0,
@@ -400,6 +457,7 @@ export class CharacterModel {
       0,
     );
     const foot = mesh(new THREE.BoxGeometry(0.1, 0.07, 0.2), cloth, 0, -0.86, 0.04);
+    this.clothBits.push(thigh);
     leg.add(thigh, shin, foot);
     return leg;
   }

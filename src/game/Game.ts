@@ -19,6 +19,7 @@ import { DAY_LENGTH, SkyCycle, type SkyState } from "../world/SkyCycle";
 import { NEW_GAME_TIME, setSunlightDamageEnabled, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
 import { insideBubble, SHIP_SPAWN } from "../origin/CrashSite";
 import { OriginIntro } from "../origin/Intro";
+import { Atmosphere } from "../world/Atmosphere";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
 import { World } from "../world/World";
 import { Wildlife } from "../creatures/Wildlife";
@@ -29,6 +30,9 @@ import { CHUNK_SIZE } from "../world/Height";
 import { Tribes } from "../tribes/Tribes";
 import { Ages } from "../ages/Eras";
 import { EraCard } from "../ui/EraCard";
+import { AgeGate } from "../ui/AgeGate";
+import { Gore } from "../survival/Gore";
+import { acknowledgeAge, ageAcknowledged, loadGore, loadNudity, saveGore, saveNudity, type GoreLevel } from "../settings/Content";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -71,6 +75,11 @@ export class Game {
   private readonly tribes = new Tribes(this.world);
   private readonly ages = new Ages();
   private eraCard: EraCard;
+  private ageGate: AgeGate;
+  private readonly gore = new Gore();
+  private readonly atmosphere = new Atmosphere();
+  private goreLevel = loadGore();
+  private nudity = loadNudity();
   private intro: OriginIntro | null = null;
   private introActor: CharacterModel | null = null;
   private introOverlay: HTMLElement;
@@ -113,6 +122,10 @@ export class Game {
     this.worldScene.add(this.wildlife.group);
     this.worldScene.add(this.tribes.group);
     this.worldScene.add(this.world.crash.group);
+    this.worldScene.add(this.gore.group);
+    this.worldScene.add(this.atmosphere.group);
+    this.gore.level = this.goreLevel;
+    this.tribes.setNudity(this.nudity);
     this.wildlife.setVisible(false);
     this.tribes.setVisible(false);
     this.sky = new SkyCycle(this.worldScene, this.sunLight, this.hemiLight);
@@ -140,8 +153,13 @@ export class Game {
       () => this.saveGame(),
       () => this.quitToTitle(),
       (level) => this.setQuality(level),
+      (level) => this.setGore(level),
+      (on) => this.setNudity(on),
     );
     this.pause.setQuality(this.quality);
+    this.pause.setGore(this.goreLevel);
+    this.pause.setNudity(this.nudity);
+    this.ageGate = new AgeGate(uiRoot, () => this.acceptAge());
     this.eraCard = new EraCard(uiRoot, () => this.closeEraCard());
     this.hud = new HUD(uiRoot);
     this.introOverlay = document.createElement("div");
@@ -158,7 +176,8 @@ export class Game {
 
     this.input.attach(canvas);
     this.bindEvents();
-    this.showTitle();
+    if (ageAcknowledged()) this.showTitle();
+    else this.showWarning();
     this.onResize();
     this.applyQuality();
     this.exposeDevTools();
@@ -335,7 +354,7 @@ export class Game {
     const pausedAtStart = this.mode === "paused";
     if (pad.using) this.usingGamepad = true;
     this.handleMenuPad(pad);
-    if (this.mode === "title") this.updateTitle(dt);
+    if (this.mode === "warning" || this.mode === "title") this.updateTitle(dt);
     if (this.mode === "creator") this.updateCreator(dt, pad);
     if (this.mode === "intro") this.updateIntro(dt, pad);
     if (this.mode === "playing") this.updatePlaying(dt, pad);
@@ -421,7 +440,15 @@ export class Game {
         this.controller.position.y + 2.1,
         this.controller.position.z,
       );
+      this.playerLight.intensity = this.skyState?.isNight ? 0.85 : 0.22;
     }
+    this.atmosphere.update(
+      dt,
+      this.controller.position.x,
+      this.controller.position.z,
+      this.skyState?.isNight ?? true,
+      !(this.skyState?.isNight ?? true),
+    );
     this.world.crash.setBubbleVisible(insideBubble(this.controller.position.x, this.controller.position.z));
     this.hud.update(
       this.appearance.name,
@@ -485,12 +512,16 @@ export class Game {
     }
     if (tribe.rite) this.progress.show(tribe.rite);
     if (tribe.fedBlood > 0) {
+      this.markBlood();
       this.controller.feed(tribe.fedBlood);
       this.progress.addXp(28);
       this.ages.addDeed(2);
       this.audio.play("feed");
     }
-    if (tribe.hit) this.progress.addXp(5);
+    if (tribe.hit) {
+      this.progress.addXp(5);
+      this.markBlood();
+    }
     if (tribe.offeringBlood > 0) {
       this.controller.feed(tribe.offeringBlood);
       this.progress.show("The tribe left an offering.");
@@ -500,12 +531,16 @@ export class Game {
       this.audio.play("hurt");
     }
     if (result.fedBlood > 0) {
+      this.markBlood();
       this.controller.feed(result.fedBlood);
       this.progress.addXp(28);
       if (result.fedKind === "proto") this.ages.addDeed(2);
       this.audio.play("feed");
     } else if (result.cue === "hit") this.audio.play("hit");
-    if (result.hit) this.progress.addXp(5);
+    if (result.hit) {
+      this.progress.addXp(5);
+      this.markBlood();
+    }
     for (const kind of result.downed) {
       this.progress.addXp(16);
       if (kind === "wolf" || kind === "bear") {
@@ -515,6 +550,8 @@ export class Game {
     }
     this.progress.visit(`${Math.floor(this.controller.position.x / CHUNK_SIZE)},${Math.floor(this.controller.position.z / CHUNK_SIZE)}`);
     this.progress.tick(dt);
+    this.gore.update(dt);
+    this.playerModel?.fadeBlood(dt, this.goreLevel === "full" ? 0.035 : 0.09);
     this.updateVampireLook(dt);
     if (result.fedBlood <= 0 && result.cue === "attack") this.audio.play("attack");
     else if (result.fedBlood <= 0 && result.cue === "feed") this.audio.play("feed");
@@ -556,7 +593,9 @@ export class Game {
       return;
     }
     const root =
-      this.mode === "title"
+      this.mode === "warning"
+        ? this.ageGate.root
+        : this.mode === "title"
         ? this.title.root
         : this.mode === "creator"
           ? this.creator.root
@@ -624,6 +663,33 @@ export class Game {
     this.worldFX.render(this.worldScene, this.worldCamera);
   }
 
+  private setGore(level: GoreLevel): void {
+    this.goreLevel = level;
+    this.gore.level = level;
+    saveGore(level);
+    this.pause.setGore(level);
+  }
+
+  private setNudity(on: boolean): void {
+    this.nudity = on;
+    saveNudity(on);
+    this.pause.setNudity(on);
+    this.tribes.setNudity(on);
+    this.applyPlayerClothes();
+  }
+
+  private applyPlayerClothes(): void {
+    const clothed = !this.nudity || this.appearance.clothing !== "none";
+    this.playerModel?.setClothed(clothed);
+    this.previewModel.setClothed(clothed);
+  }
+
+  private markBlood(): void {
+    if (!this.controller) return;
+    this.gore.burst(this.controller.position.x, this.controller.position.y, this.controller.position.z, this.controller.position.y);
+    this.playerModel?.addBlood(this.goreLevel === "full" ? 0.7 : 0.28);
+  }
+
   private setQuality(level: QualityLevel): void {
     this.quality = level;
     saveQuality(level);
@@ -646,8 +712,26 @@ export class Game {
     this.onResize();
   }
 
+  private showWarning(): void {
+    this.mode = "warning";
+    this.input.setLookEnabled(false);
+    this.title.setVisible(false, false);
+    this.creator.setVisible(false);
+    this.pause.setVisible(false);
+    this.hud.setVisible(false);
+    this.ageGate.setVisible(true);
+    this.menuNav.reset(this.ageGate.root);
+  }
+
+  private acceptAge(): void {
+    acknowledgeAge();
+    this.ageGate.setVisible(false);
+    this.showTitle();
+  }
+
   private showTitle(): void {
     this.mode = "title";
+    this.ageGate.setVisible(false);
     this.input.setLookEnabled(false);
     this.input.exitPointerLock();
     this.menuNav.reset(this.title.root);
@@ -797,6 +881,7 @@ export class Game {
     this.worldScene.add(this.playerModel.root);
     this.controller = new CharacterController(this.playerModel, this.world);
     this.controller.reset(x, y, z, facing, health, blood);
+    this.applyPlayerClothes();
   }
 
   private enterPlay(): void {
@@ -910,6 +995,7 @@ export class Game {
     this.previewModel.rebuild(appearance);
     this.previewModel.root.position.y = 0.18;
     this.previewModel.snapReveal(this.previewFeeding);
+    this.applyPlayerClothes();
   }
 
   private applyFaceView(): void {

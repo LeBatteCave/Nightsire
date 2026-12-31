@@ -84,8 +84,8 @@ function buildBear(root: THREE.Group): void {
 function buildProto(root: THREE.Group): void {
   const skin = mat(0x8d6a52, 0.7);
   const hair = mat(0x2a2118);
-  root.add(part(new THREE.BoxGeometry(0.34, 0.5, 0.22), skin, 0, 0.95, 0));
-  root.add(part(new THREE.SphereGeometry(0.16, 8, 6), skin, 0, 1.32, 0.02));
+  root.add(part(new THREE.CapsuleGeometry(0.16, 0.28, 3, 6), skin, 0, 0.98, 0));
+  root.add(part(new THREE.SphereGeometry(0.16, 10, 8), skin, 0, 1.32, 0.02));
   root.add(part(new THREE.SphereGeometry(0.17, 8, 6), hair, 0, 1.38, -0.02));
   root.add(part(new THREE.BoxGeometry(0.1, 0.42, 0.1), skin, -0.24, 0.92, 0));
   root.add(part(new THREE.BoxGeometry(0.1, 0.42, 0.1), skin, 0.24, 0.92, 0));
