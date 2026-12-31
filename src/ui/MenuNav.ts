@@ -21,6 +21,20 @@ export class MenuNav {
     if (root) this.paint(this.items(root));
   }
 
+  refresh(root: HTMLElement): void {
+    const items = this.items(root);
+    if (items.length === 0) return;
+    this.index = Math.min(this.index, items.length - 1);
+    this.paint(items);
+  }
+
+  focusLabel(root: HTMLElement, label: string): void {
+    const items = this.items(root);
+    const index = items.findIndex((item) => item.textContent === label);
+    this.index = index < 0 ? 0 : index;
+    this.paint(items);
+  }
+
   clear(): void {
     for (const node of document.querySelectorAll(".pad-focus")) node.classList.remove("pad-focus");
   }
