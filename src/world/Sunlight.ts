@@ -1,8 +1,9 @@
 import * as THREE from "three";
+import { insideBubble } from "../origin/CrashSite";
 import { isSheltered } from "./Caves";
 import { terrainHeight } from "./Height";
 
-export type ShelterKind = "night" | "cave" | "shade" | "sun";
+export type ShelterKind = "night" | "cave" | "ship" | "shade" | "sun";
 
 export function sunlightExposure(
   x: number,
@@ -13,6 +14,7 @@ export function sunlightExposure(
   trees: { x: number; z: number }[],
 ): ShelterKind {
   if (sunElevation <= 0.02) return "night";
+  if (insideBubble(x, z)) return "ship";
   if (isSheltered(x, z)) return "cave";
 
   for (const tree of trees) {

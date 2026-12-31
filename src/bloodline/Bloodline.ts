@@ -306,7 +306,8 @@ export class Bloodline {
     const nz = companion.z + (dz / len) * speed * dt;
     // The player can walk low ground and river shallows. Companions use the same footing.
     if (terrainSlope(nx, nz) >= 0.95) return;
-    const resolved = this.world.resolveMove(nx, nz, 0.34);
+    const moved = this.world.resolveMove(nx, nz, 0.34);
+    const resolved = this.world.blockOutsiders(moved.x, moved.z, 0.34);
     companion.x = resolved.x;
     companion.z = resolved.z;
     companion.facing = Math.atan2(dx, dz);

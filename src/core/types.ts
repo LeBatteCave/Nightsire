@@ -1,4 +1,4 @@
-export type GameMode = "title" | "creator" | "playing" | "paused" | "powers" | "turning" | "commands" | "bloodline" | "era";
+export type GameMode = "title" | "creator" | "intro" | "playing" | "paused" | "powers" | "turning" | "commands" | "bloodline" | "era";
 
 export type BodyBuild = "slender" | "balanced" | "powerful" | "gaunt";
 export type FaceShape = "sharp" | "soft" | "ancient" | "noble";

@@ -3,7 +3,8 @@ import { fbm, smoothstep } from "./noise";
 export const WORLD_HALF = 320;
 export const CHUNK_SIZE = 64;
 export const WATER_LEVEL = 0.85;
-export const SPAWN = { x: 0, z: 0 };
+/** New games start beside the crashed ship. The ship itself is at the map center. */
+export const SPAWN = { x: 7.6, z: 1.1 };
 
 export function riverCenter(x: number): number {
   return Math.sin(x * 0.011) * 52 + Math.sin(x * 0.029 + 1.7) * 16;
@@ -37,7 +38,7 @@ export function terrainHeight(x: number, z: number): number {
     height = height * (1 - lake) + (WATER_LEVEL - 2.1) * lake;
   }
 
-  const spawnDist = Math.hypot(x - SPAWN.x, z - SPAWN.z);
+  const spawnDist = Math.hypot(x, z);
   const flatten = 1 - smoothstep(8, 22, spawnDist);
   height = height * (1 - flatten * 0.72) + 2.4 * flatten * 0.72;
   if (flatten > 0) height = Math.max(height, WATER_LEVEL + 0.8 + flatten * 0.6);

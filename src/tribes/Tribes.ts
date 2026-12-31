@@ -438,7 +438,8 @@ export class Tribes {
       const nx = member.x + (dx / len) * speed * dt;
       const nz = member.z + (dz / len) * speed * dt;
       if (terrainSlope(nx, nz) < 0.95) {
-        const resolved = this.world.resolveMove(nx, nz, 0.35);
+        const moved = this.world.resolveMove(nx, nz, 0.35);
+        const resolved = this.world.blockOutsiders(moved.x, moved.z, 0.35);
         member.x = resolved.x;
         member.z = resolved.z;
         member.facing = Math.atan2(dx, dz);
