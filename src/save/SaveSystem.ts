@@ -1,7 +1,7 @@
 import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -128,12 +128,16 @@ function sanitizeCamp(camp: SaveGame["camp"] | undefined): NonNullable<SaveGame[
     built: Array.isArray(camp?.built)
       ? camp.built.filter((item) => item && typeof item.id === "string" && isFiniteNumber(item.x) && isFiniteNumber(item.z))
       : [],
+    destroyed: Array.isArray(camp?.destroyed) ? camp.destroyed.filter((id) => typeof id === "string") : [],
+    drops: Array.isArray(camp?.drops)
+      ? camp.drops.filter((drop) => drop && typeof drop.id === "string" && typeof drop.item === "string" && isFiniteNumber(drop.x) && isFiniteNumber(drop.z))
+      : [],
   };
 }
 
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
   const ages = { eraId: "dawn", daysPassed: 0, deeds: 0, seenEra: "dawn" };
-  if (parsed.version === 9 || parsed.version === 8) {
+  if (parsed.version === 10 || parsed.version === 9 || parsed.version === 8) {
     return {
       ...parsed,
       version: SAVE_VERSION,

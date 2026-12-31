@@ -66,6 +66,7 @@ interface Tribe {
   age: number;
   myth: Myth;
   riteTimer: number;
+  wakeTimer: number;
   members: Member[];
   camp: THREE.Group;
   offering: THREE.Mesh | null;
@@ -131,8 +132,26 @@ export class Tribes {
     }));
   }
 
-  camps(): { id: string; x: number; z: number; population: number }[] {
-    return this.tribes.map((tribe) => ({ id: tribe.id, x: tribe.x, z: tribe.z, population: tribe.population }));
+  camps(): { id: string; x: number; z: number; population: number; shelterRadius: number }[] {
+    const radius = this.era.shelters === "village" ? 4.1 : 3.1;
+    return this.tribes.map((tribe) => ({ id: tribe.id, x: tribe.x, z: tribe.z, population: tribe.population, shelterRadius: radius }));
+  }
+
+  hideTent(campId: string, index: number): void {
+    const tribe = this.tribes.find((item) => item.id === campId);
+    const shelter = tribe?.camp.getObjectByName(`tent:${index}`);
+    if (shelter) shelter.visible = false;
+  }
+
+  wakeFromNoise(x: number, z: number): string {
+    for (const tribe of this.tribes) {
+      if (Math.hypot(tribe.x - x, tribe.z - z) > 16) continue;
+      tribe.wakeTimer = 18;
+      tribe.fear = clamp(tribe.fear + 8);
+      const fight = tribe.fear >= (tribe.myth === "demon" ? 48 : 62);
+      return fight ? `${tribe.name} wakes and turns on you.` : `${tribe.name} wakes.`;
+    }
+    return "";
   }
 
   summary(): { id: string; fear: number; reverence: number; population: number; stage: number; members: number; myth: Myth; name: string }[] {
@@ -256,6 +275,7 @@ export class Tribes {
     for (const tribe of this.tribes) {
       tribe.age += dt;
       tribe.riteTimer = Math.max(0, tribe.riteTimer - dt);
+      tribe.wakeTimer = Math.max(0, tribe.wakeTimer - dt);
       this.evolve(tribe);
       const offerAt = tribe.myth === "god" ? 42 : 55;
       if (tribe.reverence >= offerAt && tribe.offering && !tribe.offeringReady) {
@@ -329,7 +349,7 @@ export class Tribes {
     }
     member.model.rotation.z = 0;
     const dist = Math.hypot(member.x - player.x, member.z - player.z);
-    const sees = dist < (player.crouching ? 5 : this.era.watchmen ? 14 : 12);
+    const sees = tribe.wakeTimer > 0 || dist < (player.crouching ? 5 : this.era.watchmen ? 14 : 12);
     const worshipAt = tribe.myth === "god" ? 42 : 55;
     const fightAt = tribe.myth === "demon" ? 48 : 62;
     if (member.state === "rite" && tribe.riteTimer > 10) {
@@ -469,6 +489,7 @@ export class Tribes {
       age: record.age,
       myth: record.myth ?? "none",
       riteTimer: 4,
+      wakeTimer: 0,
       members: [],
       camp: new THREE.Group(),
       offering: null,
@@ -509,6 +530,7 @@ export class Tribes {
       const radius = this.era.shelters === "village" ? 4.1 : 3.1;
       shelter.position.set(Math.cos(angle) * radius, hut ? 0.58 : 0.75, Math.sin(angle) * radius);
       shelter.castShadow = true;
+      shelter.name = `tent:${i}`;
       tribe.camp.add(shelter);
     }
     if (tribe.stage >= 2 || this.eraIndex >= 1) {
