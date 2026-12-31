@@ -156,7 +156,7 @@ export function createCaveMesh(cave: CaveDef): THREE.Group {
   mouth.position.set(entrance.x, cave.floorY + 1.5, entrance.z);
   group.add(mouth);
 
-  const light = new THREE.PointLight(0xffc9a0, 1.3, 14, 1.4);
+  const light = new THREE.PointLight(0xc4a080, 0.35, 9, 1.8);
   light.position.set(chamber.x, cave.floorY + 2.4, chamber.z);
   group.add(light);
 

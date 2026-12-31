@@ -1,6 +1,6 @@
 # Credits
 
-Nightsire uses no paid art, models, or sound. The landscape, character, creatures, textures, interface, and sound cues are original procedural work made for this game. The link-preview image was generated for this project.
+Nightsire uses no paid art, models, or sound. The landscape, character, creatures, textures, interface, and sound cues are original procedural work made for this game. No third-party texture, model, or HDRI packs were added in the graphics pass. The link-preview image was generated for this project.
 
 ## Libraries
 

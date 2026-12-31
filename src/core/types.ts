@@ -1,4 +1,6 @@
-export type GameMode = "title" | "creator" | "intro" | "playing" | "paused" | "era";
+export type GameMode = "warning" | "title" | "creator" | "intro" | "playing" | "paused" | "era";
+
+export type Clothing = "none" | "wrap" | "hide";
 
 export type BodyBuild = "slender" | "balanced" | "powerful" | "gaunt";
 export type FaceShape = "sharp" | "soft" | "ancient" | "noble";
@@ -14,6 +16,7 @@ export interface CharacterAppearance {
   hairColor: string;
   eyeColor: string;
   fangStyle: FangStyle;
+  clothing: Clothing;
 }
 
 export interface PlayerSave {

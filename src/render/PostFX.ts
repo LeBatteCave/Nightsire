@@ -33,8 +33,11 @@ const GradeShader = {
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
       vec3 nightTint = color.rgb * vec3(0.82, 0.88, 1.08);
-      color.rgb = mix(color.rgb, nightTint, night * 0.28);
-      color.rgb += night * 0.04;
+      float luma = dot(color.rgb, vec3(0.3, 0.5, 0.2));
+      color.rgb = mix(vec3(luma), color.rgb, 0.72);
+      color.rgb = pow(color.rgb, vec3(1.08));
+      color.rgb = mix(color.rgb, nightTint, night * 0.42);
+      color.rgb *= 1.0 - night * 0.12;
       float g = (hash(vUv * vec2(1920.0, 1080.0) + time) - 0.5) * grain;
       color.rgb += g;
       gl_FragColor = color;

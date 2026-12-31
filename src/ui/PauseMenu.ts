@@ -1,11 +1,14 @@
 import { el } from "./dom";
 import type { QualityLevel } from "../render/Quality";
+import type { GoreLevel } from "../settings/Content";
 
 export class PauseMenu {
   readonly root: HTMLElement;
   private status: HTMLElement;
   private eraEl: HTMLElement;
   private qualityButtons: HTMLButtonElement[] = [];
+  private goreButtons: HTMLButtonElement[] = [];
+  private nudityButtons: HTMLButtonElement[] = [];
 
   constructor(
     parent: HTMLElement,
@@ -13,6 +16,8 @@ export class PauseMenu {
     onSave: () => void,
     onQuit: () => void,
     onQuality: (level: QualityLevel) => void,
+    onGore: (level: GoreLevel) => void,
+    onNudity: (on: boolean) => void,
   ) {
     this.root = el("div", "screen pause-screen");
     const panel = el("div", "pause-panel");
@@ -44,8 +49,34 @@ export class PauseMenu {
     });
     quality.append(buttons);
 
+    const gore = el("div", "quality-row");
+    gore.append(el("span", "choice-label", "Blood & gore"));
+    const goreRow = el("div", "choice-row");
+    (["full", "reduced"] as GoreLevel[]).forEach((level) => {
+      const btn = el("button", "choice-btn", level === "full" ? "Full" : "Reduced");
+      btn.type = "button";
+      btn.dataset.gore = level;
+      btn.addEventListener("click", () => onGore(level));
+      this.goreButtons.push(btn);
+      goreRow.append(btn);
+    });
+    gore.append(goreRow);
+
+    const nudity = el("div", "quality-row");
+    nudity.append(el("span", "choice-label", "Nudity"));
+    const nudityRow = el("div", "choice-row");
+    ([true, false] as boolean[]).forEach((on) => {
+      const btn = el("button", "choice-btn", on ? "On" : "Off");
+      btn.type = "button";
+      btn.dataset.nudity = on ? "on" : "off";
+      btn.addEventListener("click", () => onNudity(on));
+      this.nudityButtons.push(btn);
+      nudityRow.append(btn);
+    });
+    nudity.append(nudityRow);
+
     this.status = el("p", "save-status");
-    panel.append(actions, quality, this.status);
+    panel.append(actions, quality, gore, nudity, this.status);
     this.root.append(panel);
     parent.append(this.root);
   }
@@ -53,6 +84,18 @@ export class PauseMenu {
   setQuality(level: QualityLevel): void {
     for (const btn of this.qualityButtons) {
       btn.classList.toggle("selected", btn.dataset.quality === level);
+    }
+  }
+
+  setGore(level: GoreLevel): void {
+    for (const btn of this.goreButtons) {
+      btn.classList.toggle("selected", btn.dataset.gore === level);
+    }
+  }
+
+  setNudity(on: boolean): void {
+    for (const btn of this.nudityButtons) {
+      btn.classList.toggle("selected", btn.dataset.nudity === (on ? "on" : "off"));
     }
   }
 

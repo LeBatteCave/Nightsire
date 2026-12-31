@@ -184,5 +184,22 @@ export class CrashSite {
     }
     this.mist.visible = false;
     this.group.add(this.mist);
+    this.buildEmbers();
+  }
+
+  private buildEmbers(): void {
+    const ember = new THREE.MeshBasicMaterial({ color: 0xff6a32, transparent: true, opacity: 0.8 });
+    for (let i = 0; i < 10; i += 1) {
+      const bit = new THREE.Mesh(new THREE.SphereGeometry(0.05, 4, 3), ember);
+      bit.position.set((i - 5) * 0.35, 0.4 + (i % 3) * 0.25, (i % 4) * 0.3 - 0.4);
+      this.group.add(bit);
+    }
+    const smoke = new THREE.Mesh(
+      new THREE.SphereGeometry(1.1, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0x2a2422, transparent: true, opacity: 0.28, depthWrite: false }),
+    );
+    smoke.position.set(0.4, 2.2, 0.2);
+    smoke.scale.set(1.2, 1.8, 1.1);
+    this.group.add(smoke);
   }
 }

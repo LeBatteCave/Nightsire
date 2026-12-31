@@ -130,7 +130,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 0.92, flatShading: true });
   const bushMat = new THREE.MeshStandardMaterial({ color: 0x314636, roughness: 0.9, flatShading: true });
 
-  const treeCount = lod === 0 ? 22 : 10;
+  const treeCount = lod === 0 ? 36 : 14;
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
   const crowns = new THREE.InstancedMesh(treeGeo, foliageMat, treeCount);
   trunks.castShadow = lod === 0;

@@ -47,6 +47,7 @@ interface Member {
   spear: THREE.Mesh;
   torch: THREE.Mesh;
   cloth: THREE.Mesh;
+  child: boolean;
 }
 
 interface Tribe {
@@ -80,6 +81,7 @@ export function defaultTribes(): TribeSave[] {
 }
 
 export class Tribes {
+  private nudity = true;
   readonly group = new THREE.Group();
   private tribes: Tribe[] = [];
   private feedTarget: Member | null = null;
@@ -584,9 +586,16 @@ export class Tribes {
       spear,
       torch,
       cloth,
+      child: tribe.members.length === 2,
     };
+    if (member.child) model.scale.setScalar(0.62);
     this.dress(member);
     tribe.members.push(member);
+  }
+
+  setNudity(on: boolean): void {
+    this.nudity = on;
+    for (const tribe of this.tribes) this.restyleMembers(tribe);
   }
 
   private dress(member: Member): void {
@@ -596,8 +605,8 @@ export class Tribes {
     if (spearMat instanceof THREE.MeshStandardMaterial) {
       spearMat.color.set(this.era.tool === "stone" ? 0x6b5340 : 0xcfc6b0);
     }
-    member.cloth.visible = this.era.clothing;
-    if (member.role === "shaman") {
+    member.cloth.visible = member.child || !this.nudity || this.era.clothing;
+    if (member.role === "shaman" && !member.child) {
       member.cloth.visible = true;
       const clothMat = member.cloth.material;
       if (clothMat instanceof THREE.MeshStandardMaterial) clothMat.color.set(0x3d2a48);

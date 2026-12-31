@@ -103,25 +103,25 @@ export class SkyCycle {
     const dawn = Math.max(0, 1 - Math.abs(this.timeOfDay - 0.25) * 10) + Math.max(0, 1 - Math.abs(this.timeOfDay - 0.75) * 10);
 
     const sky = new THREE.Color().setRGB(
-      0.05 + day * 0.38 + dawn * 0.28,
-      0.06 + day * 0.48 + dawn * 0.1,
-      0.12 + day * 0.62,
+      0.02 + day * 0.28 + dawn * 0.22,
+      0.025 + day * 0.32 + dawn * 0.08,
+      0.04 + day * 0.4,
     );
     this.scene.background = sky;
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(sky);
-      this.scene.fog.density = 0.0045 + night * 0.003;
+      this.scene.fog.density = 0.007 + night * 0.008;
     }
 
     this.sunLight.position.copy(focus).add(this.sunDir.clone().multiplyScalar(60));
     this.sunLight.target.position.copy(focus);
     this.sunLight.target.updateMatrixWorld();
-    this.sunLight.intensity = elevation > 0 ? 0.55 + day * 1.25 : 1.15;
-    this.sunLight.color.set(elevation > 0.15 ? 0xfff1d2 : 0xffc08a);
-    if (elevation <= 0) this.sunLight.color.set(0xc9d4ea);
+    this.sunLight.intensity = elevation > 0 ? 0.35 + day * 1.05 : 0.58;
+    this.sunLight.color.set(elevation > 0.15 ? 0xffe2b8 : 0xffb078);
+    if (elevation <= 0) this.sunLight.color.set(0x9aafd0);
 
-    this.hemi.intensity = 1.15 + day * 0.4;
-    this.hemi.color.set(day > 0.2 ? 0xb9d4f0 : 0x8ea0c4);
+    this.hemi.intensity = 0.62 + day * 0.48;
+    this.hemi.color.set(day > 0.2 ? 0x8aa0b8 : 0x4a5568);
     (this.stars.material as THREE.PointsMaterial).opacity = night;
 
     return {
