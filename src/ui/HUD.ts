@@ -10,6 +10,8 @@ export class HUD {
   private timeEl: HTMLElement;
   private shelterEl: HTMLElement;
   private burn: HTMLElement;
+  private promptEl: HTMLElement;
+  private causeEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "hud");
@@ -32,7 +34,9 @@ export class HUD {
       "WASD move · Drag or mouse look · Q/E turn · Shift run · Space jump · Ctrl crouch · Esc pause",
     );
     this.burn = el("div", "burn-overlay");
-    this.root.append(this.burn, top, bars, this.lockHint, this.controls);
+    this.promptEl = el("div", "feed-prompt");
+    this.causeEl = el("div", "damage-cause");
+    this.root.append(this.burn, top, bars, this.promptEl, this.causeEl, this.lockHint, this.controls);
     parent.append(this.root);
   }
 
@@ -49,6 +53,9 @@ export class HUD {
     shelter: string,
     burning: boolean,
     usingGamepad = false,
+    hunger = "",
+    prompt = "",
+    cause = "",
   ): void {
     this.nameEl.textContent = name;
     this.healthFill.style.width = `${Math.max(0, Math.min(100, health))}%`;
@@ -58,10 +65,14 @@ export class HUD {
       ? "Left stick move · Right stick look · A jump · B crouch · Start pause"
       : "Hold left or right mouse and drag to look · Q/E or arrows also turn";
     this.controls.textContent = usingGamepad
-      ? "L3 or R2 run · Start pause"
-      : "WASD move · Drag to look · Q/E turn · Shift run · Space jump · Ctrl crouch · Esc pause";
+      ? "L3 or R2 run · Square attack · Triangle feed · L1 dodge · Start pause"
+      : "WASD move · Drag to look · F claw · R feed · X dodge · Shift run · Space jump · Ctrl crouch · Esc pause";
     this.timeEl.textContent = timeLabel;
-    this.shelterEl.textContent = shelter;
+    this.shelterEl.textContent = hunger ? `${shelter} · ${hunger}` : shelter;
+    this.promptEl.textContent = prompt;
+    this.promptEl.hidden = prompt.length === 0;
+    this.causeEl.textContent = cause;
+    this.causeEl.hidden = cause.length === 0;
     this.shelterEl.classList.toggle("danger", burning);
     this.burn.style.opacity = burning ? "1" : "0";
   }

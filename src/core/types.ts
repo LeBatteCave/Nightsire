@@ -23,6 +23,7 @@ export interface PlayerSave {
   facing: number;
   health: number;
   blood: number;
+  hunger: number;
 }
 
 export interface CameraSave {
@@ -44,4 +45,7 @@ export interface AnimState {
   grounded: boolean;
   crouching: boolean;
   running: boolean;
+  attacking?: boolean;
+  feeding?: boolean;
+  dodging?: boolean;
 }
