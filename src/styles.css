@@ -151,6 +151,7 @@ input,
 
 .title-panel,
 .pause-panel {
+  pointer-events: auto;
   width: min(520px, calc(100% - 40px));
   padding: 36px 34px 28px;
   background: var(--panel);
@@ -551,6 +552,23 @@ input {
 
 .inventory-screen[hidden] {
   display: none !important;
+}
+
+.menu-tabs {
+  justify-content: center;
+  margin: 10px 0;
+}
+
+.menu-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: rgba(4, 3, 6, 0.78);
+  border: 1px solid var(--line);
+  color: var(--text);
+  pointer-events: none;
 }
 
 .inventory-list {

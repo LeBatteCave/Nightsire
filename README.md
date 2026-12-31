@@ -40,15 +40,15 @@ The built files are in `dist/` and can be hosted as a static site.
 | Feed | R, when close to prey |
 | Dodge | X or Alt |
 | Gather or search a tent | G |
-| Inventory and building | I |
-| Pause | Esc |
+| Game menu | Tab, or I. Controller: Xbox View, or PS5 touchpad |
+| Pause | Esc. Controller: Start or Options |
 | Skip the origin scene | Space or Esc. Controller: A |
 | Turn the character in the creator | Drag on the preview |
 | Preview the feeding look | The Feeding look toggle in the character creator |
 
 Mouse look does not depend on mouse capture. Dragging always turns the camera.
 
-A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, R1 gathers, Select opens the inventory, and Start / Options pauses. Menus and the character creator can be used with the controller.
+A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, R1 gathers, Xbox View or the PS5 touchpad opens the game menu, and Start / Options pauses. The game menu has Inventory, Leveling, and Camp building. The pause menu has Save, Settings, and Quit. Menus and the character creator can be used with the controller.
 
 Phone and touch controls are planned later. Input is kept in its own module so that can be added without rewriting movement.
 
@@ -70,7 +70,7 @@ Time moves through ages: the Dawn era, the Stone tools era, the Fire and tribes 
 
 Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, the tribes, and the current age. Older saves are upgraded automatically. They keep the saved position, and they drop removed powers, Influence, and fledglings. The crystal and its bubble are part of the world, so a continued game still finds them.
 
-The pause menu also has Graphics (Low, Medium, or High), Blood & gore, and Nudity. If no graphics choice is saved, a smaller computer starts on Low and otherwise on Medium. These choices are remembered in this browser.
+Pause, then Settings, has Graphics (Low, Medium, or High), Blood & gore, and Nudity. If no graphics choice is saved, a smaller computer starts on Low and otherwise on Medium. These choices are remembered in this browser.
 
 ## Project layout
 
