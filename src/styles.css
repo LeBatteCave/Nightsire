@@ -57,8 +57,28 @@ body,
 
 .title-screen,
 .pause-screen,
+.era-indicator {
+  margin: 8px 0 14px;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+}
+
+.era-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 3, 6, 0.62);
+  pointer-events: auto;
+}
+
+.era-panel .hint {
+  margin: 12px 0 18px;
+  line-height: 1.45;
+}
+
 .power-screen,
 .turn-screen,
+.era-screen,
 .command-screen,
 .bloodline-screen,
 .power-btn,

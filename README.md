@@ -2,7 +2,7 @@
 
 Nightsire is a stylized 3D browser game. You play the first vampire, near the beginning of time, before humans have fully become human.
 
-This build includes the title screen, character creator, a prehistoric open world, vampire survival, tribes, and a bloodline. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now, for you and for fledglings. The day and night cycle still runs.
+This build includes the title screen, character creator, a prehistoric open world, vampire survival, tribes, a bloodline, and the ages. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now, for you and for fledglings. The day and night cycle still runs.
 
 ## Play
 
@@ -63,9 +63,11 @@ Feeding, hunting, fighting, and exploring new ground earn experience. A level-up
 
 The bloodline opens at level 2 and Influence 10. Feed on a tribe member, then choose to turn them instead of draining them. A fledgling rises with a primitive name you can change. They follow, wait, hunt, guard, or attack on your order. Each has health and their own blood hunger, and they hunt and feed themselves when they can. They level slowly and can die. How many you may keep grows with your level. Turning someone raises that tribe's Fear and Reverence. Walk with fledglings to see them listed; press H for the bloodline panel.
 
+Time moves through ages: the Dawn era, the Stone tools era, the Fire and tribes era, and the First villages era. Days passed and your Influence both push the next age forward. Each age changes tools, clothing, shelters, and camps. Later camps grow into villages with huts and palisades. Watchmen walk at night with torches, and shamans hold rites for you or against you. Tribes remember you as a night god, a night demon, or an uneasy spirit. When an age turns, a title card tells you. Pause shows the current age.
+
 ## Save
 
-Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, powers, influence, the tribes, and your bloodline. Older saves are upgraded automatically.
+Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, powers, influence, the tribes, your bloodline, and the current age. Older saves are upgraded automatically.
 
 The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the default. The choice is remembered in this browser.
 
@@ -80,6 +82,7 @@ The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the 
 - `src/progress` — experience, powers, and influence
 - `src/tribes` — proto-human camps, routines, and attitudes
 - `src/bloodline` — turning, fledglings, and their orders
+- `src/ages` — era data, day count, and age changes
 - `src/save` — versioned browser save
 - `src/ui` — title, creator, pause, HUD
 - `ROADMAP.md` — the eight planned steps

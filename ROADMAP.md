@@ -7,4 +7,4 @@
 - [x] 5. Leveling and powers: XP, power tree (strength, speed, night vision, senses), influence
 - [x] 6. Early humans: primitive tribes that evolve; fear, feed on, or influence them
 - [x] 7. Your bloodline: turn humans into vampires who follow and help you
-- [ ] 8. The ages: time moves forward and humanity evolves around you
+- [x] 8. The ages: time moves forward and humanity evolves around you
