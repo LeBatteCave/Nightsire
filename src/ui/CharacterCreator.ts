@@ -17,7 +17,10 @@ export class CharacterCreator {
   appearance: CharacterAppearance;
   private nameInput: HTMLInputElement;
   private error: HTMLElement;
+  private previewFeeding = false;
+  private previewBtn: HTMLButtonElement;
   private onChange: (appearance: CharacterAppearance) => void;
+  private onPreview: (feeding: boolean) => void;
   private onBack: () => void;
   private onBegin: (appearance: CharacterAppearance) => void;
 
@@ -25,11 +28,13 @@ export class CharacterCreator {
     parent: HTMLElement,
     initial: CharacterAppearance,
     onChange: (appearance: CharacterAppearance) => void,
+    onPreview: (feeding: boolean) => void,
     onBack: () => void,
     onBegin: (appearance: CharacterAppearance) => void,
   ) {
     this.appearance = cloneAppearance(initial);
     this.onChange = onChange;
+    this.onPreview = onPreview;
     this.onBack = onBack;
     this.onBegin = onBegin;
 
@@ -71,12 +76,20 @@ export class CharacterCreator {
     right.append(this.swatchGroup("Hair color", HAIR_COLORS, this.appearance.hairColor, (id) => {
       this.appearance.hairColor = id;
     }));
-    right.append(this.swatchGroup("Eye color", EYE_COLORS, this.appearance.eyeColor, (id) => {
+    right.append(this.swatchGroup("Eye glow", EYE_COLORS, this.appearance.eyeColor, (id) => {
       this.appearance.eyeColor = id;
     }));
     right.append(this.choiceGroup("Fang style", FANG_STYLES, this.appearance.fangStyle, (id) => {
       this.appearance.fangStyle = id;
     }));
+    const previewGroup = el("div", "choice-group");
+    previewGroup.append(el("span", "choice-label", "Feeding look"));
+    this.previewBtn = el("button", "choice-btn", "Preview feeding look");
+    this.previewBtn.type = "button";
+    this.previewBtn.addEventListener("click", () => this.setPreview(!this.previewFeeding));
+    previewGroup.append(this.previewBtn);
+    previewGroup.append(el("p", "hint", "Fangs and glowing eyes stay hidden until you feed or fight."));
+    right.append(previewGroup);
 
     const stage = el("div", "creator-stage");
     stage.append(el("p", "stage-hint", "Drag to turn"));
@@ -104,13 +117,22 @@ export class CharacterCreator {
     if (visible) {
       this.nameInput.value = this.appearance.name;
       this.error.hidden = true;
+      this.setPreview(false);
     }
   }
 
   setAppearance(appearance: CharacterAppearance): void {
     this.appearance = cloneAppearance(appearance);
     this.nameInput.value = this.appearance.name;
+    this.setPreview(false);
     this.refreshSelections();
+  }
+
+  private setPreview(feeding: boolean): void {
+    this.previewFeeding = feeding;
+    this.previewBtn.classList.toggle("selected", feeding);
+    this.previewBtn.textContent = feeding ? "Hide feeding look" : "Preview feeding look";
+    this.onPreview(feeding);
   }
 
   private begin(): void {
@@ -193,7 +215,7 @@ export class CharacterCreator {
       "Fang style": this.appearance.fangStyle,
       "Skin tone": this.appearance.skinTone,
       "Hair color": this.appearance.hairColor,
-      "Eye color": this.appearance.eyeColor,
+      "Eye glow": this.appearance.eyeColor,
     };
     for (const group of this.root.querySelectorAll<HTMLElement>(".choice-group")) {
       const selected = map[group.dataset.group ?? ""];

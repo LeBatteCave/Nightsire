@@ -4,6 +4,7 @@ import {
   colorById,
   EYE_COLORS,
   HAIR_COLORS,
+  restingEyeColor,
   SKIN_TONES,
 } from "../data/appearance";
 
@@ -52,7 +53,18 @@ export class CharacterModel {
   private leftLeg = new THREE.Group();
   private rightLeg = new THREE.Group();
   private time = 0;
+  private reveal = 0;
+  private revealWanted = 0;
+  private fangs: { mesh: THREE.Mesh; tuckedY: number; shownY: number }[] = [];
+  private eyeMats: THREE.MeshStandardMaterial[] = [];
+  private halos: THREE.Mesh[] = [];
+  private humanEye = new THREE.Color(0x4a2a22);
+  private glowEye = new THREE.Color(0xff2a3a);
   appearance: CharacterAppearance;
+
+  get feedingLook(): number {
+    return this.reveal;
+  }
 
   constructor(appearance: CharacterAppearance) {
     this.appearance = appearance;
@@ -60,8 +72,29 @@ export class CharacterModel {
     this.rebuild(appearance);
   }
 
+  setRevealWanted(wanted: boolean): void {
+    this.revealWanted = wanted ? 1 : 0;
+  }
+
+  /** Jump the feeding look without a transition. Used when the creator preview rebuilds. */
+  snapReveal(wanted: boolean): void {
+    this.revealWanted = wanted ? 1 : 0;
+    this.reveal = this.revealWanted;
+    this.applyReveal();
+  }
+
+  updateReveal(dt: number): void {
+    const rate = this.revealWanted > this.reveal ? 9 : 7;
+    this.reveal = THREE.MathUtils.damp(this.reveal, this.revealWanted, rate, dt);
+    if (Math.abs(this.reveal - this.revealWanted) < 0.01) this.reveal = this.revealWanted;
+    this.applyReveal();
+  }
+
   rebuild(appearance: CharacterAppearance): void {
     this.appearance = appearance;
+    this.fangs = [];
+    this.eyeMats = [];
+    this.halos = [];
     this.disposeChildren(this.body);
     this.body.clear();
 
@@ -115,6 +148,7 @@ export class CharacterModel {
     this.body.add(this.leftLeg, this.rightLeg);
 
     this.root.scale.setScalar(1);
+    this.applyReveal();
   }
 
   update(dt: number, anim: AnimState): void {
@@ -204,27 +238,29 @@ export class CharacterModel {
     const noseLen = face === "noble" ? 0.1 : face === "soft" ? 0.06 : 0.08;
     head.add(mesh(new THREE.ConeGeometry(0.035, noseLen, 5), skinMat, 0, -0.01, 0.2));
 
-    const eyeMat = std(eye.color, {
-      emissive: eye.color,
-      emissiveIntensity: eye.glow ? 2.4 : 0.18,
-      roughness: 0.25,
+    this.humanEye.setHex(restingEyeColor(this.appearance.eyeColor));
+    this.glowEye.setHex(eye.color);
+    const eyeMat = std(this.humanEye.getHex(), {
+      emissive: this.humanEye.getHex(),
+      emissiveIntensity: 0.08,
+      roughness: 0.28,
     });
-    const eyeGlow = eye.glow
-      ? new THREE.MeshBasicMaterial({
-          color: eye.color,
-          transparent: true,
-          opacity: 0.28,
-        })
-      : null;
+    this.eyeMats.push(eyeMat);
+    const eyeGlow = new THREE.MeshBasicMaterial({
+      color: eye.color,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
 
     for (const side of [-1, 1]) {
       const iris = mesh(new THREE.SphereGeometry(0.042, 8, 6), eyeMat, side * 0.07, 0.03, 0.165);
       head.add(iris);
-      if (eyeGlow) {
-        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), eyeGlow);
-        halo.position.copy(iris.position);
-        head.add(halo);
-      }
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 6), eyeGlow);
+      halo.position.copy(iris.position);
+      halo.visible = false;
+      head.add(halo);
+      this.halos.push(halo);
     }
 
     this.addFangs(head, fangMat);
@@ -239,9 +275,33 @@ export class CharacterModel {
     const radius = style === "subtle" ? 0.012 : 0.016;
     const pairs = style === "twin" ? [-0.055, -0.028, 0.028, 0.055] : [-0.035, 0.035];
     for (const x of pairs) {
-      const fang = mesh(new THREE.ConeGeometry(radius, length, 5), fangMat, x, -0.1 - length * 0.15, 0.15);
+      const shownY = -0.1 - length * 0.15;
+      const tuckedY = -0.055;
+      const fang = mesh(new THREE.ConeGeometry(radius, length, 5), fangMat, x, tuckedY, 0.145);
       fang.rotation.x = Math.PI;
+      fang.scale.set(1, 0.04, 1);
+      fang.visible = false;
       head.add(fang);
+      this.fangs.push({ mesh: fang, tuckedY, shownY });
+    }
+  }
+
+  private applyReveal(): void {
+    const t = this.reveal;
+    for (const fang of this.fangs) {
+      fang.mesh.visible = t > 0.02;
+      fang.mesh.scale.set(0.55 + t * 0.45, Math.max(0.04, t), 0.55 + t * 0.45);
+      fang.mesh.position.y = fang.tuckedY + (fang.shownY - fang.tuckedY) * t;
+    }
+    for (const mat of this.eyeMats) {
+      mat.color.copy(this.humanEye).lerp(this.glowEye, t);
+      mat.emissive.copy(mat.color);
+      mat.emissiveIntensity = 0.08 + t * 2.35;
+    }
+    for (const halo of this.halos) {
+      const material = halo.material;
+      if (material instanceof THREE.MeshBasicMaterial) material.opacity = t * 0.32;
+      halo.visible = t > 0.03;
     }
   }
 

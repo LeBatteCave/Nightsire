@@ -86,6 +86,9 @@ export class Game {
   private bloodlineText = "";
   private causeTimer = 0;
   private bloodlineAnnounced = false;
+  private vampireHold = 0;
+  private previewFeeding = false;
+  private faceHold = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -135,6 +138,7 @@ export class Game {
       uiRoot,
       this.appearance,
       (next) => this.applyPreview(next),
+      (feeding) => this.setPreviewFeeding(feeding),
       () => this.showTitle(),
       (next) => this.beginNewGame(next),
     );
@@ -218,7 +222,14 @@ export class Game {
         mode: this.mode,
         ages: this.ages.toSave(),
         era: this.ages.current().name,
+        vampireLook: this.playerModel?.feedingLook ?? this.previewModel.feedingLook,
+        attacking: this.controller?.attacking ?? false,
+        struck: this.controller?.recentlyStruck ?? false,
       }),
+      faceView: () => {
+        this.faceHold = 1.2;
+        this.applyFaceView();
+      },
       setBlood: (blood: number) => {
         if (this.controller) this.controller.blood = blood;
       },
@@ -401,6 +412,7 @@ export class Game {
     else if (!this.draggingPreview) this.previewYaw += dt * 0.25;
     this.previewModel.root.rotation.y = this.previewYaw;
     this.previewModel.update(dt, { speed: 0, grounded: true, crouching: false, running: false });
+    this.previewModel.updateReveal(dt);
   }
 
   private updatePlaying(dt: number, pad: PadFrame): void {
@@ -455,6 +467,10 @@ export class Game {
     this.applySunlight(dt);
     this.updateSurvival(dt, state);
     this.follow.update(this.controller.position, this.controller.lookHeight(), dt);
+    if (this.faceHold > 0) {
+      this.faceHold = Math.max(0, this.faceHold - dt);
+      this.applyFaceView();
+    }
     if (this.playerLight) {
       this.playerLight.position.set(
         this.controller.position.x,
@@ -560,6 +576,7 @@ export class Game {
     this.progress.tick(dt);
     this.applyPowerDrain(dt);
     this.updateBloodline(dt);
+    this.updateVampireLook(dt);
     if (result.fedBlood <= 0 && result.cue === "attack") this.audio.play("attack");
     else if (result.fedBlood <= 0 && result.cue === "feed") this.audio.play("feed");
     if (state.attack) this.audio.play("attack");
@@ -808,6 +825,7 @@ export class Game {
     this.mode = "creator";
     this.input.setLookEnabled(false);
     this.appearance = cloneAppearance(DEFAULT_APPEARANCE);
+    this.previewFeeding = false;
     this.creator.setAppearance(this.appearance);
     this.applyPreview(this.appearance);
     this.title.setVisible(false, false);
@@ -827,6 +845,7 @@ export class Game {
     this.tribes.reset(undefined, this.ages.current(), this.ages.index());
     this.bloodline.reset();
     this.bloodlineAnnounced = false;
+    this.vampireHold = 0;
     this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
     this.follow.yaw = Math.PI;
     this.follow.pitch = 0.28;
@@ -867,6 +886,7 @@ export class Game {
       })),
     });
     this.bloodlineAnnounced = bloodlineUnlocked(this.progress.level, this.progress.influence);
+    this.vampireHold = 0;
     this.spawnPlayer(
       save.player.x,
       save.player.y,
@@ -1139,6 +1159,38 @@ export class Game {
     this.appearance = cloneAppearance(appearance);
     this.previewModel.rebuild(appearance);
     this.previewModel.root.position.y = 0.18;
+    this.previewModel.snapReveal(this.previewFeeding);
+  }
+
+  private applyFaceView(): void {
+    if (!this.controller) return;
+    const yaw = this.controller.facing;
+    const focusY = this.controller.position.y + 1.62;
+    this.worldCamera.position.set(
+      this.controller.position.x + Math.sin(yaw) * 1.15,
+      focusY + 0.04,
+      this.controller.position.z + Math.cos(yaw) * 1.15,
+    );
+    this.worldCamera.lookAt(this.controller.position.x, focusY, this.controller.position.z);
+  }
+
+  private setPreviewFeeding(feeding: boolean): void {
+    this.previewFeeding = feeding;
+    this.previewModel.setRevealWanted(feeding);
+  }
+
+  private updateVampireLook(dt: number): void {
+    if (!this.controller || !this.playerModel) return;
+    const engaged =
+      this.controller.feeding ||
+      this.controller.attacking ||
+      this.controller.recentlyStruck ||
+      this.wildlife.hostileEngaged(this.controller.position.x, this.controller.position.z) ||
+      this.tribes.hostileEngaged(this.controller.position.x, this.controller.position.z);
+    if (engaged) this.vampireHold = 2.5;
+    else this.vampireHold = Math.max(0, this.vampireHold - dt);
+    this.playerModel.setRevealWanted(this.vampireHold > 0);
+    this.playerModel.updateReveal(dt);
   }
 
   private onResize(): void {

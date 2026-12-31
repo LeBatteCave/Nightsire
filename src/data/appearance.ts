@@ -90,6 +90,16 @@ export function colorById(list: ColorOption[], id: string, fallback: number): Co
   return list.find((item) => item.id === id) ?? { id, label: id, color: fallback };
 }
 
+/** Resting eyes stay human. Glow colors darken until feeding or combat. */
+export function restingEyeColor(id: string): number {
+  const eye = colorById(EYE_COLORS, id, 0x5a3a22);
+  if (!eye.glow) return eye.color;
+  if (id === "glow-gold") return 0x6a4a28;
+  if (id === "glow-ice") return 0x4a5560;
+  if (id === "glow-violet") return 0x4a3a52;
+  return 0x4a2a22;
+}
+
 export function cloneAppearance(source: CharacterAppearance): CharacterAppearance {
   return { ...source };
 }
