@@ -63,6 +63,12 @@ export interface SaveGame {
     deeds: number;
     seenEra: string;
   };
+  camp?: {
+    inventory: Record<string, number>;
+    looted: string[];
+    picked: string[];
+    built: { id: string; x: number; z: number }[];
+  };
 }
 
 export interface AnimState {

@@ -74,8 +74,8 @@ export class HUD {
       ? "Left stick move · Right stick look · A jump · B crouch · Start pause"
       : "Hold left or right mouse and drag to look · Q/E or arrows also turn";
     this.controls.textContent = usingGamepad
-      ? "L3 or R2 run · Square attack · Triangle feed · L1 dodge · Start pause"
-      : "WASD move · F claw · R feed · X dodge · Esc pause";
+      ? "L3 or R2 run · Square attack · Triangle feed · R1 gather · Select inventory · Start pause"
+      : "WASD move · F claw · R feed · G gather · I inventory · X dodge · Esc pause";
     this.timeEl.textContent = timeLabel;
     this.shelterEl.textContent = hunger ? `${shelter} · ${hunger}` : shelter;
     this.promptEl.textContent = prompt;

@@ -39,6 +39,8 @@ The built files are in `dist/` and can be hosted as a static site.
 | Claw attack | F |
 | Feed | R, when close to prey |
 | Dodge | X or Alt |
+| Gather or search a tent | G |
+| Inventory and building | I |
 | Pause | Esc |
 | Skip the origin scene | Space or Esc. Controller: A |
 | Turn the character in the creator | Drag on the preview |
@@ -46,7 +48,7 @@ The built files are in `dist/` and can be hosted as a static site.
 
 Mouse look does not depend on mouse capture. Dragging always turns the camera.
 
-A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, and Start / Options pauses. Menus and the character creator can be used with the controller.
+A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, R1 gathers, Select opens the inventory, and Start / Options pauses. Menus and the character creator can be used with the controller.
 
 Phone and touch controls are planned later. Input is kept in its own module so that can be added without rewriting movement.
 
@@ -58,7 +60,7 @@ A new game begins in Year 0. After the character creator, a short scene shows a 
 
 You look like an ordinary human. Fangs stay tucked away and the eyes do not glow until you feed, claw, take a hit, or a hostile creature or tribe member is fighting you. The eyes fade into the glow you chose, and the fangs extend. About 2.5 seconds after feeding or combat ends, the fangs retract and the glow fades. The character creator still lets you choose fang style and eye glow color, and a toggle previews that feeding look. Saves keep the fang style and eye glow you chose.
 
-Blood is hunger. It drains slowly while you stand, and faster while you run, claw, or dodge. When blood is low you move slower. At zero, health starts to fall. Crouch to sneak closer. Deer, boar, and proto-humans can be fed on if they have not noticed you. Wolves and cave bears fight back, and must be brought down first. Three proto-human tribes live in camps: River camp southeast of the start, West camp, and East camp. They gather and hunt by day and sleep around their fires at night. Each tribe remembers Fear and Reverence. Feeding on them raises fear. Killing beasts near them raises reverence. Being seen attacking or feeding near a camp raises both fear and a little reverence. They may flee, hide, fight with spears, or leave an offering. Over time they gain better tools, more shelters, and a totem, and their numbers can grow or shrink. Walk near a camp to see the tribe panel.
+Blood is hunger. It drains slowly while you stand, and faster while you run, claw, or dodge. When blood is low you move slower. At zero, health starts to fall. Crouch to sneak closer. Deer, boar, and proto-humans can be fed on if they have not noticed you. Wolves and cave bears fight back, and must be brought down first. Proto-human tribes live in camps of four sizes: Solo, Small, Medium, and Large. A tribe of 6 is Medium. River camp is Solo, West camp is Small, East camp is Medium, and Hollow camp is Large. Each camp has one tent for every two people, and an extra person gets their own tent. Tents can hold scarce loot. Stones lie on the ground. Press G to gather, and I to open the inventory and build. They gather and hunt by day and sleep around their fires at night. Each tribe remembers Fear and Reverence. Feeding on them raises fear. Killing beasts near them raises reverence. Being seen attacking or feeding near a camp raises both fear and a little reverence. They may flee, hide, fight with spears, or leave an offering. Over time they gain better tools, more shelters, and a totem, and their numbers can grow or shrink. Walk near a camp to see the tribe panel.
 
 Feeding, hunting, fighting, and exploring new ground earn experience. A level-up is announced. Levels unlock nothing yet. New powers can be added later, one at a time.
 

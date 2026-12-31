@@ -12,6 +12,8 @@ export interface PadFrame {
   attackPressed: boolean;
   feedPressed: boolean;
   dodgePressed: boolean;
+  gatherPressed: boolean;
+  inventoryPressed: boolean;
   pausePressed: boolean;
   confirmPressed: boolean;
   backPressed: boolean;
@@ -81,6 +83,8 @@ export class GamepadInput {
       attackPressed: just(2),
       feedPressed: just(3),
       dodgePressed: just(4),
+      gatherPressed: just(5),
+      inventoryPressed: just(8),
       pausePressed: just(9),
       confirmPressed: just(0),
       backPressed: just(1),
@@ -133,6 +137,8 @@ function emptyPad(using: boolean): PadFrame {
     attackPressed: false,
     feedPressed: false,
     dodgePressed: false,
+    gatherPressed: false,
+    inventoryPressed: false,
     pausePressed: false,
     confirmPressed: false,
     backPressed: false,
