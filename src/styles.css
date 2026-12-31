@@ -63,6 +63,34 @@ body,
   letter-spacing: 0.08em;
 }
 
+.intro-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 48px;
+}
+
+.intro-overlay[hidden] {
+  display: none;
+}
+
+.year-mark {
+  margin: 0;
+  font-size: 42px;
+  letter-spacing: 0.28em;
+  color: var(--gold);
+}
+
+.intro-skip {
+  margin: 10px 0 0;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+
 .era-screen {
   display: flex;
   align-items: center;

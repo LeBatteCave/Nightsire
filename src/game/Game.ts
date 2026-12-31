@@ -16,7 +16,9 @@ import { PostFX } from "../render/PostFX";
 import { loadQuality, QUALITY, saveQuality, type QualityLevel } from "../render/Quality";
 import { SPAWN, terrainHeight } from "../world/Height";
 import { DAY_LENGTH, SkyCycle, type SkyState } from "../world/SkyCycle";
-import { NEW_GAME_TIME, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
+import { NEW_GAME_TIME, setSunlightDamageEnabled, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
+import { insideBubble, SHIP_SPAWN } from "../origin/CrashSite";
+import { OriginIntro } from "../origin/Intro";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
 import { World } from "../world/World";
 import { Wildlife } from "../creatures/Wildlife";
@@ -80,6 +82,10 @@ export class Game {
   private readonly bloodline = new Bloodline(this.world);
   private readonly ages = new Ages();
   private eraCard: EraCard;
+  private intro: OriginIntro | null = null;
+  private introActor: CharacterModel | null = null;
+  private introOverlay: HTMLElement;
+  private yearMark: HTMLElement;
   private readonly audio = new AudioCues();
   private feedPrompt = "";
   private tribePanel = "";
@@ -120,6 +126,7 @@ export class Game {
     this.worldScene.add(this.wildlife.group);
     this.worldScene.add(this.tribes.group);
     this.worldScene.add(this.bloodline.group);
+    this.worldScene.add(this.world.crash.group);
     this.wildlife.setVisible(false);
     this.tribes.setVisible(false);
     this.bloodline.setVisible(false);
@@ -178,6 +185,17 @@ export class Game {
     );
     this.eraCard = new EraCard(uiRoot, () => this.closeEraCard());
     this.hud = new HUD(uiRoot);
+    this.introOverlay = document.createElement("div");
+    this.introOverlay.className = "intro-overlay";
+    this.introOverlay.hidden = true;
+    this.yearMark = document.createElement("p");
+    this.yearMark.className = "year-mark";
+    this.yearMark.textContent = "Year 0";
+    const skipHint = document.createElement("p");
+    skipHint.className = "intro-skip";
+    skipHint.textContent = "Space or Esc skips. Controller: A.";
+    this.introOverlay.append(this.yearMark, skipHint);
+    uiRoot.append(this.introOverlay);
 
     this.input.attach(canvas);
     this.bindEvents();
@@ -225,7 +243,13 @@ export class Game {
         vampireLook: this.playerModel?.feedingLook ?? this.previewModel.feedingLook,
         attacking: this.controller?.attacking ?? false,
         struck: this.controller?.recentlyStruck ?? false,
+        intro: this.intro ? { time: this.intro.time, done: this.intro.done, year: this.intro.yearShown } : null,
+        bubble: this.controller ? insideBubble(this.controller.position.x, this.controller.position.z) : false,
+        sunDamage: SUNLIGHT_DAMAGE_ENABLED,
       }),
+      skipIntro: () => this.finishIntro(),
+      setSunDamage: (enabled: boolean) => setSunlightDamageEnabled(enabled),
+      placeBeast: (x: number, z: number) => this.wildlife.debugPlace("deer", x, z),
       faceView: () => {
         this.faceHold = 1.2;
         this.applyFaceView();
@@ -358,8 +382,11 @@ export class Game {
     this.handleMenuPad(pad);
     if (this.mode === "title") this.updateTitle(dt);
     if (this.mode === "creator") this.updateCreator(dt, pad);
+    if (this.mode === "intro") this.updateIntro(dt, pad);
     if (this.mode === "playing") this.updatePlaying(dt, pad);
-    else if (this.mode === "powers") {
+    else if (this.mode === "intro") {
+      // Skip is handled in updateIntro.
+    } else if (this.mode === "powers") {
       const menu = this.input.poll();
       if (menu.powers || this.input.consumePause() || pad.powersPressed || pad.backPressed || pad.pausePressed) {
         this.closePowers();
@@ -478,6 +505,7 @@ export class Game {
         this.controller.position.z,
       );
     }
+    this.world.crash.setBubbleVisible(insideBubble(this.controller.position.x, this.controller.position.z));
     this.hud.update(
       this.appearance.name,
       this.controller.health,
@@ -758,10 +786,12 @@ export class Game {
   private shelterLabel(): string {
     if (!SUNLIGHT_DAMAGE_ENABLED) {
       if (this.shelter === "cave") return "Cave";
+      if (this.shelter === "ship") return "Ship shelter";
       return this.skyState?.label ?? "Night";
     }
     if (this.shelter === "sun") return "Direct sun";
     if (this.shelter === "cave") return "Cave shelter";
+    if (this.shelter === "ship") return "Ship shelter";
     if (this.shelter === "shade") return "Shade";
     return "Safe";
   }
@@ -809,6 +839,7 @@ export class Game {
     this.commands.setVisible(false);
     this.bloodlinePanel.setVisible(false);
     this.eraCard.setVisible(false);
+    this.introOverlay.hidden = true;
     this.title.setVisible(true, loadSave() !== null);
     this.creator.setVisible(false);
     this.pause.setVisible(false);
@@ -834,6 +865,58 @@ export class Game {
     this.hud.setVisible(false);
   }
 
+  private startIntro(): void {
+    if (this.introActor) this.worldScene.remove(this.introActor.root);
+    this.introActor = new CharacterModel(this.appearance);
+    this.worldScene.add(this.introActor.root);
+    if (this.playerModel) this.playerModel.root.visible = false;
+    this.wildlife.setVisible(true);
+    this.tribes.setVisible(true);
+    this.mode = "intro";
+    this.input.setLookEnabled(false);
+    this.creator.setVisible(false);
+    this.hud.setVisible(false);
+    this.yearMark.hidden = true;
+    this.introOverlay.hidden = false;
+    this.intro = new OriginIntro(this.world.crash, this.worldCamera, this.introActor);
+    this.world.update(0, 0);
+    this.sky.setTime(NEW_GAME_TIME);
+  }
+
+  private updateIntro(dt: number, pad: PadFrame): void {
+    if (!this.intro) return;
+    const menu = this.input.poll();
+    if (this.input.consumeJump() || this.input.consumePause() || menu.jump || pad.confirmPressed || pad.backPressed || pad.jumpPressed) {
+      this.intro.skip();
+    }
+    this.updateSky(dt, false);
+    this.intro.update(dt, () => this.audio.play("hurt"));
+    this.yearMark.hidden = !this.intro.yearShown;
+    if (this.intro.done) this.finishIntro();
+  }
+
+  private finishIntro(): void {
+    if (this.mode !== "intro") return;
+    this.intro?.skip();
+    if (this.introActor) {
+      this.worldScene.remove(this.introActor.root);
+      this.introActor = null;
+    }
+    this.intro = null;
+    this.introOverlay.hidden = true;
+    this.world.crash.ship.position.y = 0.55;
+    this.world.crash.setHatchOpen(true);
+    this.world.crash.setMistVisible(false);
+    if (this.controller) {
+      this.controller.reset(SHIP_SPAWN.x, 0, SHIP_SPAWN.z, Math.atan2(-SHIP_SPAWN.x, -SHIP_SPAWN.z), 100, 100);
+    }
+    this.follow.yaw = Math.atan2(SHIP_SPAWN.x, SHIP_SPAWN.z);
+    this.follow.pitch = 0.28;
+    if (this.controller) this.follow.snap(this.controller.position, this.controller.lookHeight());
+    this.enterPlay();
+    this.saveGame();
+  }
+
   private beginNewGame(appearance: CharacterAppearance): void {
     this.appearance = cloneAppearance(appearance);
     this.sky.setTime(NEW_GAME_TIME);
@@ -846,12 +929,8 @@ export class Game {
     this.bloodline.reset();
     this.bloodlineAnnounced = false;
     this.vampireHold = 0;
-    this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
-    this.follow.yaw = Math.PI;
-    this.follow.pitch = 0.28;
-    this.follow.snap(this.controller!.position, this.controller!.lookHeight());
-    this.enterPlay();
-    this.saveGame();
+    this.spawnPlayer(SHIP_SPAWN.x, 0, SHIP_SPAWN.z, Math.atan2(-SHIP_SPAWN.x, -SHIP_SPAWN.z), 100, 100);
+    this.startIntro();
   }
 
   private continueGame(): void {
@@ -936,6 +1015,7 @@ export class Game {
     this.commands.setVisible(false);
     this.bloodlinePanel.setVisible(false);
     this.eraCard.setVisible(false);
+    this.introOverlay.hidden = true;
     this.hud.setVisible(true);
     this.input.requestPointerLock();
   }

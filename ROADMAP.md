@@ -8,3 +8,5 @@
 - [x] 6. Early humans: primitive tribes that evolve; fear, feed on, or influence them
 - [x] 7. Your bloodline: turn humans into vampires who follow and help you
 - [x] 8. The ages: time moves forward and humanity evolves around you
+
+Later additions: fangs and eye glow stay hidden until feeding or combat. Year 0 begins with the crash, the red mist, and the ship at the center of the map.

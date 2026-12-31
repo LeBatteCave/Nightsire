@@ -134,6 +134,15 @@ export class Wildlife {
     );
   }
 
+  debugPlace(kind: CreatureKind, x: number, z: number): { x: number; z: number } | null {
+    const creature = this.creatures.find((item) => item.kind === kind);
+    if (!creature) return null;
+    const resolved = this.world.blockOutsiders(x, z, 0.4);
+    creature.x = resolved.x;
+    creature.z = resolved.z;
+    return { x: creature.x, z: creature.z };
+  }
+
   summary(): { kind: CreatureKind; x: number; z: number; health: number; state: string }[] {
     return this.creatures.map((creature) => ({
       kind: creature.kind,
@@ -330,7 +339,8 @@ export class Wildlife {
       const nx = creature.x + dirX * speed * dt;
       const nz = creature.z + dirZ * speed * dt;
       if (!isWater(nx, nz) && terrainSlope(nx, nz) < 0.85) {
-        const resolved = this.world.resolveMove(nx, nz, 0.4);
+        const moved = this.world.resolveMove(nx, nz, 0.4);
+        const resolved = this.world.blockOutsiders(moved.x, moved.z, 0.4);
         creature.x = resolved.x;
         creature.z = resolved.z;
         creature.facing = Math.atan2(dirX, dirZ);

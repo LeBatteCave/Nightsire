@@ -1,7 +1,7 @@
 import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -21,6 +21,7 @@ export function loadSave(): SaveGame | null {
     if (!parsed || typeof parsed !== "object") return null;
     const migrated = parsed.version === SAVE_VERSION ? parsed : migrate(parsed);
     if (!migrated?.player || !migrated.character) return null;
+    const upgraded = parsed.version !== SAVE_VERSION;
     if (
       !isFiniteNumber(migrated.player.x) ||
       !isFiniteNumber(migrated.player.y) ||
@@ -28,7 +29,7 @@ export function loadSave(): SaveGame | null {
     ) {
       return null;
     }
-    return {
+    const save: SaveGame = {
       version: SAVE_VERSION,
       savedAt: typeof migrated.savedAt === "string" ? migrated.savedAt : new Date().toISOString(),
       character: sanitizeAppearance(migrated.character),
@@ -51,6 +52,8 @@ export function loadSave(): SaveGame | null {
       bloodline: sanitizeBloodline(migrated.bloodline),
       ages: sanitizeAges(migrated.ages),
     };
+    if (upgraded) writeSave(save);
+    return save;
   } catch {
     return null;
   }
@@ -144,6 +147,12 @@ function sanitizeAges(ages: SaveGame["ages"] | undefined): SaveGame["ages"] {
 
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
   const ages = { eraId: "dawn", daysPassed: 0, seenEra: "dawn" };
+  if (parsed.version === 7) {
+    return {
+      ...parsed,
+      version: SAVE_VERSION,
+    };
+  }
   if (parsed.version === 6) {
     return {
       ...parsed,
