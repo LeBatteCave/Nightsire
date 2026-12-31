@@ -16,7 +16,7 @@ export class Atmosphere {
       depthWrite: false,
     });
     for (let i = 0; i < 6; i += 1) {
-      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), mistMat.clone());
+      const sheet = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), mistMat.clone());
       sheet.rotation.x = -Math.PI / 2;
       this.group.add(sheet);
       this.mist.push(sheet);
@@ -46,7 +46,7 @@ export class Atmosphere {
       sheet.position.set(x + Math.cos(angle) * (6 + index * 3), terrainHeight(x, z) + 0.6 + index * 0.15, z + Math.sin(angle) * (6 + index * 3));
       const material = sheet.material;
       if (material instanceof THREE.MeshBasicMaterial) {
-        material.opacity = (night ? 0.16 : 0.05) + (nearWater ? 0.08 : 0);
+        material.opacity = (night ? 0.045 : 0.015) + (nearWater ? 0.03 : 0);
       }
     });
     this.dust.visible = day;
