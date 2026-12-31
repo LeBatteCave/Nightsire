@@ -1,0 +1,336 @@
+import * as THREE from "three";
+import type { AnimState, CharacterAppearance, FaceShape } from "../core/types";
+import {
+  colorById,
+  EYE_COLORS,
+  HAIR_COLORS,
+  SKIN_TONES,
+} from "../data/appearance";
+
+interface BodyScale {
+  width: number;
+  limb: number;
+  height: number;
+}
+
+const BUILDS: Record<CharacterAppearance["bodyBuild"], BodyScale> = {
+  slender: { width: 0.86, limb: 0.86, height: 1.04 },
+  balanced: { width: 1, limb: 1, height: 1 },
+  powerful: { width: 1.18, limb: 1.16, height: 0.98 },
+  gaunt: { width: 0.8, limb: 0.78, height: 1.06 },
+};
+
+function std(color: number, extras: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.72,
+    metalness: 0.04,
+    flatShading: true,
+    ...extras,
+  });
+}
+
+function mesh(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  x = 0,
+  y = 0,
+  z = 0,
+): THREE.Mesh {
+  const item = new THREE.Mesh(geometry, material);
+  item.position.set(x, y, z);
+  item.castShadow = true;
+  item.receiveShadow = true;
+  return item;
+}
+
+export class CharacterModel {
+  readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private leftArm = new THREE.Group();
+  private rightArm = new THREE.Group();
+  private leftLeg = new THREE.Group();
+  private rightLeg = new THREE.Group();
+  private time = 0;
+  appearance: CharacterAppearance;
+
+  constructor(appearance: CharacterAppearance) {
+    this.appearance = appearance;
+    this.root.add(this.body);
+    this.rebuild(appearance);
+  }
+
+  rebuild(appearance: CharacterAppearance): void {
+    this.appearance = appearance;
+    this.disposeChildren(this.body);
+    this.body.clear();
+
+    const scale = BUILDS[appearance.bodyBuild];
+    const skin = colorById(SKIN_TONES, appearance.skinTone, 0xd5d0d4).color;
+    const hair = colorById(HAIR_COLORS, appearance.hairColor, 0x14110f).color;
+    const eye = colorById(EYE_COLORS, appearance.eyeColor, 0xff2a3a);
+    const skinMat = std(skin);
+    const darkSkin = std(new THREE.Color(skin).multiplyScalar(0.82).getHex());
+    const cloth = std(0x2c242c, { roughness: 0.86 });
+    const wrap = std(0x3a1018, { roughness: 0.8 });
+    const hairMat = std(hair, { roughness: 0.7 });
+    const fangMat = std(0xf3efe6, { roughness: 0.35 });
+
+    const hipY = 0.92 * scale.height;
+    const hips = mesh(new THREE.BoxGeometry(0.42 * scale.width, 0.22, 0.26), cloth, 0, hipY, 0);
+    this.body.add(hips);
+
+    const torso = mesh(
+      new THREE.BoxGeometry(0.5 * scale.width, 0.58 * scale.height, 0.28),
+      cloth,
+      0,
+      hipY + 0.4 * scale.height,
+      0,
+    );
+    this.body.add(torso);
+
+    const sash = mesh(
+      new THREE.BoxGeometry(0.52 * scale.width, 0.1, 0.3),
+      wrap,
+      0,
+      hipY + 0.18,
+      0,
+    );
+    this.body.add(sash);
+
+    const neck = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.12, 6), skinMat, 0, hipY + 0.74 * scale.height, 0);
+    this.body.add(neck);
+
+    const head = new THREE.Group();
+    head.position.set(0, hipY + 0.92 * scale.height, 0);
+    this.body.add(head);
+    this.buildHead(head, appearance.face, skinMat, darkSkin, hairMat, fangMat, eye);
+
+    this.leftArm = this.buildArm(-1, scale, skinMat, cloth, hipY);
+    this.rightArm = this.buildArm(1, scale, skinMat, cloth, hipY);
+    this.body.add(this.leftArm, this.rightArm);
+
+    this.leftLeg = this.buildLeg(-1, scale, skinMat, cloth);
+    this.rightLeg = this.buildLeg(1, scale, skinMat, cloth);
+    this.body.add(this.leftLeg, this.rightLeg);
+
+    this.root.scale.setScalar(1);
+  }
+
+  update(dt: number, anim: AnimState): void {
+    this.time += dt;
+    const moving = anim.speed > 0.15 && anim.grounded;
+    const cadence = anim.running ? 11 : 7.2;
+    const stride = moving ? Math.min(0.7, 0.25 + anim.speed * 0.08) : 0;
+    const swing = Math.sin(this.time * cadence) * stride;
+    this.leftLeg.rotation.x = swing;
+    this.rightLeg.rotation.x = -swing;
+    this.leftArm.rotation.x = -swing * 0.75;
+    this.rightArm.rotation.x = swing * 0.75;
+
+    if (!anim.grounded) {
+      this.leftArm.rotation.x = -0.7;
+      this.rightArm.rotation.x = -0.7;
+      this.leftLeg.rotation.x = 0.25;
+      this.rightLeg.rotation.x = -0.15;
+    }
+
+    const crouch = anim.crouching ? 1 : 0;
+    this.body.position.y = THREE.MathUtils.lerp(this.body.position.y, -0.32 * crouch, 1 - Math.exp(-dt * 12));
+    this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, crouch * 0.18, 1 - Math.exp(-dt * 10));
+
+    if (!moving && anim.grounded) {
+      this.body.position.y += Math.sin(this.time * 1.6) * 0.004;
+    }
+  }
+
+  private buildHead(
+    head: THREE.Group,
+    face: FaceShape,
+    skinMat: THREE.Material,
+    darkSkin: THREE.Material,
+    hairMat: THREE.Material,
+    fangMat: THREE.Material,
+    eye: { color: number; glow?: boolean },
+  ): void {
+    const faceScale = {
+      sharp: { x: 0.92, y: 1.05, z: 0.95, jaw: 0.86 },
+      soft: { x: 1.05, y: 0.96, z: 1.02, jaw: 1.05 },
+      ancient: { x: 1.0, y: 1.02, z: 1.08, jaw: 1.12 },
+      noble: { x: 0.96, y: 1.1, z: 0.98, jaw: 0.9 },
+    }[face];
+
+    const skull = mesh(
+      new THREE.SphereGeometry(0.2, 8, 7),
+      skinMat,
+    );
+    skull.scale.set(faceScale.x, faceScale.y, faceScale.z);
+    head.add(skull);
+
+    const jaw = mesh(
+      new THREE.BoxGeometry(0.22 * faceScale.jaw, 0.1, 0.16),
+      skinMat,
+      0,
+      -0.12,
+      0.04,
+    );
+    head.add(jaw);
+
+    const browY = face === "ancient" ? 0.08 : 0.06;
+    const browH = face === "ancient" ? 0.05 : 0.03;
+    head.add(mesh(new THREE.BoxGeometry(0.26, browH, 0.06), darkSkin, 0, browY, 0.16));
+
+    const noseLen = face === "noble" ? 0.1 : face === "soft" ? 0.06 : 0.08;
+    head.add(mesh(new THREE.ConeGeometry(0.035, noseLen, 5), skinMat, 0, -0.01, 0.2));
+
+    const eyeMat = std(eye.color, {
+      emissive: eye.color,
+      emissiveIntensity: eye.glow ? 2.4 : 0.18,
+      roughness: 0.25,
+    });
+    const eyeGlow = eye.glow
+      ? new THREE.MeshBasicMaterial({
+          color: eye.color,
+          transparent: true,
+          opacity: 0.28,
+        })
+      : null;
+
+    for (const side of [-1, 1]) {
+      const iris = mesh(new THREE.SphereGeometry(0.042, 8, 6), eyeMat, side * 0.07, 0.03, 0.165);
+      head.add(iris);
+      if (eyeGlow) {
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), eyeGlow);
+        halo.position.copy(iris.position);
+        head.add(halo);
+      }
+    }
+
+    this.addFangs(head, fangMat);
+    this.addHair(head, hairMat);
+    head.add(mesh(new THREE.SphereGeometry(0.045, 6, 5), skinMat, -0.19, 0, 0));
+    head.add(mesh(new THREE.SphereGeometry(0.045, 6, 5), skinMat, 0.19, 0, 0));
+  }
+
+  private addFangs(head: THREE.Group, fangMat: THREE.Material): void {
+    const style = this.appearance.fangStyle;
+    const length = style === "subtle" ? 0.045 : style === "elongated" ? 0.11 : 0.07;
+    const radius = style === "subtle" ? 0.012 : 0.016;
+    const pairs = style === "twin" ? [-0.055, -0.028, 0.028, 0.055] : [-0.035, 0.035];
+    for (const x of pairs) {
+      const fang = mesh(new THREE.ConeGeometry(radius, length, 5), fangMat, x, -0.1 - length * 0.15, 0.15);
+      fang.rotation.x = Math.PI;
+      head.add(fang);
+    }
+  }
+
+  private addHair(head: THREE.Group, hairMat: THREE.Material): void {
+    const style = this.appearance.hairStyle;
+    if (style === "shaved") {
+      const cap = mesh(new THREE.SphereGeometry(0.205, 8, 6), hairMat, 0, 0.03, -0.01);
+      cap.scale.set(1.01, 0.72, 1.01);
+      head.add(cap);
+      return;
+    }
+
+    const cap = mesh(new THREE.SphereGeometry(0.215, 8, 6), hairMat, 0, 0.05, -0.02);
+    cap.scale.set(1.05, style === "cropped" ? 0.7 : 0.85, 1.05);
+    head.add(cap);
+
+    if (style === "cropped") return;
+
+    if (style === "shoulder" || style === "long" || style === "wild") {
+      const length = style === "long" ? 0.55 : style === "wild" ? 0.38 : 0.32;
+      const fall = mesh(new THREE.BoxGeometry(0.34, length, 0.16), hairMat, 0, -length * 0.35, -0.12);
+      head.add(fall);
+      head.add(mesh(new THREE.BoxGeometry(0.1, length * 0.9, 0.12), hairMat, -0.16, -length * 0.3, 0.02));
+      head.add(mesh(new THREE.BoxGeometry(0.1, length * 0.9, 0.12), hairMat, 0.16, -length * 0.3, 0.02));
+    }
+
+    if (style === "wild") {
+      for (let i = 0; i < 6; i += 1) {
+        const spike = mesh(
+          new THREE.ConeGeometry(0.05, 0.22, 5),
+          hairMat,
+          (i - 2.5) * 0.06,
+          0.2,
+          -0.02 + (i % 2) * 0.04,
+        );
+        spike.rotation.z = (i - 2.5) * 0.12;
+        head.add(spike);
+      }
+    }
+
+    if (style === "tied") {
+      head.add(mesh(new THREE.SphereGeometry(0.08, 6, 5), hairMat, 0, 0.02, -0.22));
+      const tail = mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.34, 5), hairMat, 0, -0.16, -0.24);
+      head.add(tail);
+    }
+  }
+
+  private buildArm(
+    side: number,
+    scale: BodyScale,
+    skinMat: THREE.Material,
+    cloth: THREE.Material,
+    hipY: number,
+  ): THREE.Group {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.32 * scale.width, hipY + 0.62 * scale.height, 0);
+    const upper = mesh(
+      new THREE.CylinderGeometry(0.055 * scale.limb, 0.06 * scale.limb, 0.32, 6),
+      cloth,
+      0,
+      -0.16,
+      0,
+    );
+    const lower = mesh(
+      new THREE.CylinderGeometry(0.045 * scale.limb, 0.05 * scale.limb, 0.3, 6),
+      skinMat,
+      0,
+      -0.46,
+      0,
+    );
+    const hand = mesh(new THREE.BoxGeometry(0.08, 0.08, 0.1), skinMat, 0, -0.64, 0.02);
+    arm.add(upper, lower, hand);
+    return arm;
+  }
+
+  private buildLeg(
+    side: number,
+    scale: BodyScale,
+    skinMat: THREE.Material,
+    cloth: THREE.Material,
+  ): THREE.Group {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.12 * scale.width, 0.92 * scale.height, 0);
+    const thigh = mesh(
+      new THREE.CylinderGeometry(0.07 * scale.limb, 0.075 * scale.limb, 0.42, 6),
+      cloth,
+      0,
+      -0.22,
+      0,
+    );
+    const shin = mesh(
+      new THREE.CylinderGeometry(0.055 * scale.limb, 0.06 * scale.limb, 0.4, 6),
+      skinMat,
+      0,
+      -0.62,
+      0,
+    );
+    const foot = mesh(new THREE.BoxGeometry(0.1, 0.07, 0.2), cloth, 0, -0.86, 0.04);
+    leg.add(thigh, shin, foot);
+    return leg;
+  }
+
+  private disposeChildren(object: THREE.Object3D): void {
+    object.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.geometry.dispose();
+        const material = child.material;
+        if (Array.isArray(material)) material.forEach((item) => item.dispose());
+        else material.dispose();
+      }
+    });
+  }
+}

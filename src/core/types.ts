@@ -1,0 +1,46 @@
+export type GameMode = "title" | "creator" | "playing" | "paused";
+
+export type BodyBuild = "slender" | "balanced" | "powerful" | "gaunt";
+export type FaceShape = "sharp" | "soft" | "ancient" | "noble";
+export type HairStyle = "shaved" | "cropped" | "shoulder" | "wild" | "tied" | "long";
+export type FangStyle = "subtle" | "classic" | "elongated" | "twin";
+
+export interface CharacterAppearance {
+  name: string;
+  bodyBuild: BodyBuild;
+  skinTone: string;
+  face: FaceShape;
+  hairStyle: HairStyle;
+  hairColor: string;
+  eyeColor: string;
+  fangStyle: FangStyle;
+}
+
+export interface PlayerSave {
+  x: number;
+  y: number;
+  z: number;
+  facing: number;
+  health: number;
+  blood: number;
+}
+
+export interface CameraSave {
+  yaw: number;
+  pitch: number;
+}
+
+export interface SaveGame {
+  version: number;
+  savedAt: string;
+  character: CharacterAppearance;
+  player: PlayerSave;
+  camera: CameraSave;
+}
+
+export interface AnimState {
+  speed: number;
+  grounded: boolean;
+  crouching: boolean;
+  running: boolean;
+}

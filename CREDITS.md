@@ -1,0 +1,11 @@
+# Credits
+
+Nightsire uses no paid art, models, or sound. The landscape, character, and interface are original procedural work made for this game. The link-preview image was generated for this project.
+
+## Libraries
+
+- [Three.js](https://threejs.org/) — MIT License — 3D rendering
+- [Vite](https://vitejs.dev/) — MIT License — development server and static build
+- [TypeScript](https://www.typescriptlang.org/) — Apache License 2.0 — language and type checker
+
+Full license texts ship with those packages in `node_modules` after `npm install`.
