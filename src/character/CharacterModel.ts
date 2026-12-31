@@ -193,7 +193,7 @@ export class CharacterModel {
   update(dt: number, anim: AnimState): void {
     this.time += dt;
     const moving = anim.speed > 0.15 && anim.grounded;
-    const cadence = moving ? Math.max(6.5, anim.speed * 1.55) : 0;
+    const cadence = moving ? Math.max(6.5, anim.speed * (anim.running ? 1.85 : 1.55)) : 0;
     const stride = moving ? Math.min(0.85, 0.22 + anim.speed * 0.07) : 0;
     const swing = Math.sin(this.time * cadence) * stride;
     this.leftLeg.rotation.x = swing;

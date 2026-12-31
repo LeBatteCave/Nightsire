@@ -19,6 +19,7 @@ import { DAY_LENGTH, SkyCycle, type SkyState } from "../world/SkyCycle";
 import { NEW_GAME_TIME, setSunlightDamageEnabled, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
 import { insideBubble, SHIP_SPAWN } from "../origin/CrashSite";
 import { OriginIntro } from "../origin/Intro";
+import { Atmosphere } from "../world/Atmosphere";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
 import { World } from "../world/World";
 import { Wildlife } from "../creatures/Wildlife";
@@ -76,6 +77,7 @@ export class Game {
   private eraCard: EraCard;
   private ageGate: AgeGate;
   private readonly gore = new Gore();
+  private readonly atmosphere = new Atmosphere();
   private goreLevel = loadGore();
   private nudity = loadNudity();
   private intro: OriginIntro | null = null;
@@ -121,6 +123,7 @@ export class Game {
     this.worldScene.add(this.tribes.group);
     this.worldScene.add(this.world.crash.group);
     this.worldScene.add(this.gore.group);
+    this.worldScene.add(this.atmosphere.group);
     this.gore.level = this.goreLevel;
     this.tribes.setNudity(this.nudity);
     this.wildlife.setVisible(false);
@@ -437,7 +440,15 @@ export class Game {
         this.controller.position.y + 2.1,
         this.controller.position.z,
       );
+      this.playerLight.intensity = this.skyState?.isNight ? 0.85 : 0.22;
     }
+    this.atmosphere.update(
+      dt,
+      this.controller.position.x,
+      this.controller.position.z,
+      this.skyState?.isNight ?? true,
+      !(this.skyState?.isNight ?? true),
+    );
     this.world.crash.setBubbleVisible(insideBubble(this.controller.position.x, this.controller.position.z));
     this.hud.update(
       this.appearance.name,

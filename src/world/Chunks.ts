@@ -88,8 +88,10 @@ function buildTerrain(cx: number, cz: number, lod: number): THREE.Mesh {
     geometry,
     new THREE.MeshStandardMaterial({
       map: textures.grass,
+      normalMap: textures.grassNormal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
       vertexColors: true,
-      roughness: 0.92,
+      roughness: 0.88,
       metalness: 0.02,
       flatShading: false,
     }),
