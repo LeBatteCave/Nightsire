@@ -6,7 +6,9 @@ export type ActionName =
   | "run"
   | "jump"
   | "crouch"
-  | "pause";
+  | "pause"
+  | "attack"
+  | "feed";
 
 export interface ActionState {
   forward: boolean;
@@ -17,6 +19,8 @@ export interface ActionState {
   jump: boolean;
   crouch: boolean;
   pause: boolean;
+  attack: boolean;
+  feed: boolean;
   lookX: number;
   lookY: number;
   turnLeft: boolean;
@@ -25,6 +29,7 @@ export interface ActionState {
   lookDown: boolean;
   pointerLocked: boolean;
   looking: boolean;
+  usingGamepad: boolean;
 }
 
 export interface InputSource {
@@ -46,6 +51,8 @@ const EMPTY: ActionState = {
   jump: false,
   crouch: false,
   pause: false,
+  attack: false,
+  feed: false,
   lookX: 0,
   lookY: 0,
   turnLeft: false,
@@ -54,16 +61,17 @@ const EMPTY: ActionState = {
   lookDown: false,
   pointerLocked: false,
   looking: false,
+  usingGamepad: false,
 };
 
 /**
- * Keyboard + mouse source. A later touch source can implement InputSource
- * and feed the same action names into the character controller.
+ * Keyboard + mouse source.
  *
- * Look works three ways:
- * - pointer lock, when the browser allows it
- * - hold left or right mouse and drag, with no pointer lock
- * - Q/E or arrow keys
+ * Look works without pointer lock:
+ * - hold left or right mouse and drag
+ * - if the browser refuses pointer lock, mouse movement after a click also looks
+ * Pointer lock is used when the browser allows it.
+ * Q/E or arrow keys turn as a backup.
  */
 export class KeyboardMouseInput implements InputSource {
   private target: HTMLElement | null = null;
@@ -74,9 +82,12 @@ export class KeyboardMouseInput implements InputSource {
   private jumpQueued = false;
   private locked = false;
   private dragging = false;
+  private freeLook = false;
   private lastX = 0;
   private lastY = 0;
   private hasLooked = false;
+  private lockDenied = false;
+  private lookEnabled = false;
 
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.repeat) return;
@@ -100,40 +111,44 @@ export class KeyboardMouseInput implements InputSource {
     this.keys.delete(event.code);
   };
 
-  private onMouseMove = (event: MouseEvent): void => {
+  private onPointerMove = (event: PointerEvent): void => {
     if (this.locked) {
       const dx = event.movementX || 0;
       const dy = event.movementY || 0;
-      if (dx !== 0 || dy !== 0) {
-        this.lookX += dx;
-        this.lookY += dy;
-        this.hasLooked = true;
-      }
+      if (dx !== 0 || dy !== 0) this.addLook(dx, dy);
       return;
     }
-    if (!this.dragging) return;
+
+    const held = (event.buttons & 1) !== 0 || (event.buttons & 2) !== 0;
+    if (held) this.dragging = true;
+    if (!this.dragging && !this.freeLook) return;
+
     const dx = event.clientX - this.lastX;
     const dy = event.clientY - this.lastY;
     this.lastX = event.clientX;
     this.lastY = event.clientY;
-    if (dx !== 0 || dy !== 0) {
-      this.lookX += dx;
-      this.lookY += dy;
-      this.hasLooked = true;
-    }
+    if (dx !== 0 || dy !== 0) this.addLook(dx, dy);
   };
 
-  private onMouseDown = (event: MouseEvent): void => {
+  private onPointerDown = (event: PointerEvent): void => {
+    if (!this.lookEnabled) return;
     if (event.button !== 0 && event.button !== 2) return;
+    if (!this.isGameSurface(event)) return;
     this.dragging = true;
     this.lastX = event.clientX;
     this.lastY = event.clientY;
+    if (this.lockDenied) this.freeLook = true;
     this.requestPointerLock();
+    try {
+      this.target?.setPointerCapture(event.pointerId);
+    } catch {
+      // Capture is optional. Window pointermove still tracks the drag.
+    }
   };
 
-  private onMouseUp = (event: MouseEvent): void => {
+  private onPointerUp = (event: PointerEvent): void => {
     if (event.button !== 0 && event.button !== 2) return;
-    this.dragging = false;
+    if ((event.buttons & 1) === 0 && (event.buttons & 2) === 0) this.dragging = false;
   };
 
   private onContextMenu = (event: Event): void => {
@@ -142,35 +157,47 @@ export class KeyboardMouseInput implements InputSource {
 
   private onPointerLockChange = (): void => {
     this.locked = document.pointerLockElement === this.target;
-    if (!this.locked) this.dragging = false;
+    // A failed or blocked lock must not cancel an in-progress drag.
+    if (this.locked) this.freeLook = false;
+  };
+
+  private onPointerLockError = (): void => {
+    this.lockDenied = true;
+    this.locked = false;
+    this.freeLook = true;
   };
 
   private onBlur = (): void => {
     this.keys.clear();
     this.dragging = false;
+    this.freeLook = false;
   };
 
   attach(target: HTMLElement): void {
     this.target = target;
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
-    window.addEventListener("mousemove", this.onMouseMove);
-    window.addEventListener("mouseup", this.onMouseUp);
+    window.addEventListener("pointermove", this.onPointerMove);
+    window.addEventListener("pointerup", this.onPointerUp);
+    window.addEventListener("pointercancel", this.onPointerUp);
     window.addEventListener("blur", this.onBlur);
-    target.addEventListener("mousedown", this.onMouseDown);
+    window.addEventListener("pointerdown", this.onPointerDown);
     target.addEventListener("contextmenu", this.onContextMenu);
     document.addEventListener("pointerlockchange", this.onPointerLockChange);
+    document.addEventListener("pointerlockerror", this.onPointerLockError);
   }
 
   detach(): void {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
-    window.removeEventListener("mousemove", this.onMouseMove);
-    window.removeEventListener("mouseup", this.onMouseUp);
+    window.removeEventListener("pointermove", this.onPointerMove);
+    window.removeEventListener("pointerup", this.onPointerUp);
+    window.removeEventListener("pointercancel", this.onPointerUp);
     window.removeEventListener("blur", this.onBlur);
-    this.target?.removeEventListener("mousedown", this.onMouseDown);
+    window.removeEventListener("pointerdown", this.onPointerDown);
     this.target?.removeEventListener("contextmenu", this.onContextMenu);
     document.removeEventListener("pointerlockchange", this.onPointerLockChange);
+    document.removeEventListener("pointerlockerror", this.onPointerLockError);
     this.target = null;
   }
 
@@ -191,6 +218,8 @@ export class KeyboardMouseInput implements InputSource {
       jump: this.keys.has("Space"),
       crouch: this.keys.has("ControlLeft") || this.keys.has("ControlRight") || this.keys.has("KeyC"),
       pause: this.pauseQueued,
+      attack: this.keys.has("KeyF"),
+      feed: this.keys.has("KeyR"),
       lookX: this.lookX,
       lookY: this.lookY,
       turnLeft,
@@ -198,7 +227,7 @@ export class KeyboardMouseInput implements InputSource {
       lookUp,
       lookDown,
       pointerLocked: this.locked,
-      looking: this.locked || this.dragging || this.hasLooked,
+      looking: this.locked || this.dragging || this.freeLook || this.hasLooked,
     };
     this.lookX = 0;
     this.lookY = 0;
@@ -217,17 +246,55 @@ export class KeyboardMouseInput implements InputSource {
     return value;
   }
 
+  setLookEnabled(enabled: boolean): void {
+    this.lookEnabled = enabled;
+    if (!enabled) {
+      this.dragging = false;
+      this.freeLook = false;
+    }
+  }
+
   requestPointerLock(): void {
     if (!this.target || this.locked) return;
-    const request = this.target.requestPointerLock();
-    if (request && typeof request.catch === "function") {
-      void request.catch(() => {
-        // Drag-look still works when the browser refuses pointer lock.
-      });
+    try {
+      const request = this.target.requestPointerLock();
+      if (request && typeof request.catch === "function") {
+        void request.catch(() => {
+          this.lockDenied = true;
+          this.freeLook = true;
+        });
+      }
+    } catch {
+      this.lockDenied = true;
+      this.freeLook = true;
     }
   }
 
   exitPointerLock(): void {
+    this.freeLook = false;
+    this.dragging = false;
     if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  private addLook(dx: number, dy: number): void {
+    this.lookX += dx;
+    this.lookY += dy;
+    this.hasLooked = true;
+  }
+
+  private isGameSurface(event: PointerEvent): boolean {
+    if (!this.target) return false;
+    if (event.target === this.target) return true;
+    const node = event.target;
+    if (node instanceof Element && node.closest("button, input, a, .screen, .creator-panel, .pause-panel, .title-panel")) {
+      return false;
+    }
+    const rect = this.target.getBoundingClientRect();
+    return (
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom
+    );
   }
 }

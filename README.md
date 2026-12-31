@@ -2,7 +2,7 @@
 
 Nightsire is a stylized 3D browser game. You play the first vampire, near the beginning of time, before humans have fully become human.
 
-This build includes the title screen, character creator, and a prehistoric open world with day and night. Direct sunlight burns the vampire. Caves, shade, and night are safe.
+This build includes the title screen, character creator, and a prehistoric open world with day and night. Sunlight damage is turned off for now. The day and night cycle still runs.
 
 ## Play
 
@@ -29,7 +29,7 @@ The built files are in `dist/` and can be hosted as a static site.
 | Action | Control |
 | --- | --- |
 | Move | W A S D |
-| Look | Drag with the left or right mouse button. Clicking also tries to capture the mouse. |
+| Look | Hold the left or right mouse button and drag. If the browser allows it, clicking can also capture the mouse. |
 | Turn | Q / E, or the arrow keys |
 | Run | Hold Shift |
 | Jump | Space |
@@ -37,13 +37,15 @@ The built files are in `dist/` and can be hosted as a static site.
 | Pause | Esc |
 | Turn the character in the creator | Drag on the preview |
 
-If the browser blocks mouse capture, dragging still turns the camera.
+Mouse look does not depend on mouse capture. Dragging always turns the camera.
+
+A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, and Start / Options pauses. Menus and the character creator can be used with the controller.
 
 Phone and touch controls are planned later. Input is kept in its own module so that can be added without rewriting movement.
 
 ## World
 
-The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full day lasts about four minutes. Standing in direct sun drains health. Health slowly returns in shade, in a cave, or at night.
+The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full day lasts about four minutes. New games start at night. Sunlight does not drain health in this build.
 
 ## Save
 

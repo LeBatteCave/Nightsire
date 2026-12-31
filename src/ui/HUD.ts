@@ -25,7 +25,7 @@ export class HUD {
     this.healthFill = bars.querySelector(".health .bar-fill") as HTMLElement;
     this.bloodFill = bars.querySelector(".blood .bar-fill") as HTMLElement;
 
-    this.lockHint = el("div", "lock-hint", "Click to play · Drag to look · Q/E or arrows turn");
+    this.lockHint = el("div", "lock-hint", "Hold left or right mouse and drag to look · Q/E or arrows also turn");
     this.controls = el(
       "div",
       "controls-hint",
@@ -48,11 +48,18 @@ export class HUD {
     timeLabel: string,
     shelter: string,
     burning: boolean,
+    usingGamepad = false,
   ): void {
     this.nameEl.textContent = name;
     this.healthFill.style.width = `${Math.max(0, Math.min(100, health))}%`;
     this.bloodFill.style.width = `${Math.max(0, Math.min(100, blood))}%`;
-    this.lockHint.hidden = looking;
+    this.lockHint.hidden = looking && !usingGamepad;
+    this.lockHint.textContent = usingGamepad
+      ? "Left stick move · Right stick look · A jump · B crouch · Start pause"
+      : "Hold left or right mouse and drag to look · Q/E or arrows also turn";
+    this.controls.textContent = usingGamepad
+      ? "L3 or R2 run · Start pause"
+      : "WASD move · Drag to look · Q/E turn · Shift run · Space jump · Ctrl crouch · Esc pause";
     this.timeEl.textContent = timeLabel;
     this.shelterEl.textContent = shelter;
     this.shelterEl.classList.toggle("danger", burning);
