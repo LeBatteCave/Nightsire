@@ -140,6 +140,16 @@ export class Tribes {
     }));
   }
 
+  hostileEngaged(x: number, z: number, radius = 12): boolean {
+    for (const tribe of this.tribes) {
+      for (const member of tribe.members) {
+        if (member.state !== "fight") continue;
+        if (Math.hypot(member.x - x, member.z - z) < radius) return true;
+      }
+    }
+    return false;
+  }
+
   setVisible(visible: boolean): void {
     this.group.visible = visible;
   }

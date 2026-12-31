@@ -24,6 +24,9 @@ export class CharacterController {
   feeding = false;
   attacking = false;
   damageCause = "";
+  get recentlyStruck(): boolean {
+    return this.hurtTimer > 0 && this.damageCause !== "Starving" && this.damageCause !== "Sunlight";
+  }
   private velocityY = 0;
   private dodgeTimer = 0;
   private attackTimer = 0;

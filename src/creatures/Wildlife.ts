@@ -128,6 +128,12 @@ export class Wildlife {
     this.setShadows(this.shadows);
   }
 
+  hostileEngaged(x: number, z: number, radius = 14): boolean {
+    return this.creatures.some(
+      (creature) => creature.state === "fight" && Math.hypot(creature.x - x, creature.z - z) < radius,
+    );
+  }
+
   summary(): { kind: CreatureKind; x: number; z: number; health: number; state: string }[] {
     return this.creatures.map((creature) => ({
       kind: creature.kind,

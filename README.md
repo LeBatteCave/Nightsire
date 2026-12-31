@@ -2,7 +2,7 @@
 
 Nightsire is a stylized 3D browser game. You play the first vampire, near the beginning of time, before humans have fully become human.
 
-This build includes the title screen, character creator, a prehistoric open world, vampire survival, tribes, a bloodline, and the ages. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now, for you and for fledglings. The day and night cycle still runs.
+This build includes the title screen, character creator, a prehistoric open world, vampire survival, tribes, a bloodline, and the ages. The first vampire looks human until feeding or combat. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now, for you and for fledglings. The day and night cycle still runs.
 
 ## Play
 
@@ -46,6 +46,7 @@ The built files are in `dist/` and can be hosted as a static site.
 | Bloodline panel | H |
 | Pause | Esc |
 | Turn the character in the creator | Drag on the preview |
+| Preview the feeding look | The Feeding look toggle in the character creator |
 
 Mouse look does not depend on mouse capture. Dragging always turns the camera.
 
@@ -56,6 +57,8 @@ Phone and touch controls are planned later. Input is kept in its own module so t
 ## World
 
 The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full day lasts about four minutes. New games start at night. Sunlight does not drain health in this build.
+
+You look like an ordinary human. Fangs stay tucked away and the eyes do not glow until you feed, claw, take a hit, or a hostile creature or tribe member is fighting you. The eyes fade into the glow you chose, and the fangs extend. About 2.5 seconds after feeding or combat ends, the fangs retract and the glow fades. The character creator still lets you choose fang style and eye glow color, and a toggle previews that feeding look. Fledglings use the proto-human model, which has no fangs or glowing eyes, so their look does not change. Saves keep the fang style and eye glow you chose.
 
 Blood is hunger. It drains slowly while you stand, and faster while you run, claw, or dodge. When blood is low you move slower. At zero, health starts to fall. Crouch to sneak closer. Deer, boar, and proto-humans can be fed on if they have not noticed you. Wolves and cave bears fight back, and must be brought down first. Three proto-human tribes live in camps: River camp southeast of the start, West camp, and East camp. They gather and hunt by day and sleep around their fires at night. Each tribe remembers Fear and Reverence. Feeding on them raises fear. Killing beasts near them, using powers where they can see, and your Influence raise reverence. They may flee, hide, fight with spears, or leave an offering. Over time they gain better tools, more shelters, and a totem, and their numbers can grow or shrink. Walk near a camp to see the tribe panel.
 

@@ -240,6 +240,12 @@ input,
   border: 1px solid var(--line);
 }
 
+.creator-panel .hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
 .creator-stage {
   pointer-events: none;
   display: flex;
