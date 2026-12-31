@@ -6,5 +6,5 @@
 - [x] 4. Vampire survival: blood hunger, hunting animals and early humans, sneaking, feeding, and basic combat. Hiding from the sun waits until sunlight damage is turned back on.
 - [x] 5. Leveling and powers: XP, power tree (strength, speed, night vision, senses), influence
 - [x] 6. Early humans: primitive tribes that evolve; fear, feed on, or influence them
-- [ ] 7. Your bloodline: turn humans into vampires who follow and help you
+- [x] 7. Your bloodline: turn humans into vampires who follow and help you
 - [ ] 8. The ages: time moves forward and humanity evolves around you

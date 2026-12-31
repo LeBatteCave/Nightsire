@@ -58,6 +58,9 @@ body,
 .title-screen,
 .pause-screen,
 .power-screen,
+.turn-screen,
+.command-screen,
+.bloodline-screen,
 .power-btn,
 .menu-btn,
 .choice-btn,
@@ -358,8 +361,22 @@ input {
 .feed-prompt[hidden],
 .damage-cause[hidden],
 .level-notice[hidden],
-.tribe-panel[hidden] {
+.tribe-panel[hidden],
+.bloodline-hud[hidden] {
   display: none;
+}
+
+.bloodline-hud {
+  position: absolute;
+  left: 20px;
+  top: 118px;
+  max-width: 260px;
+  padding: 8px 12px;
+  background: rgba(8, 6, 10, 0.72);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  white-space: pre-line;
 }
 
 .tribe-panel {
@@ -440,6 +457,56 @@ input {
 }
 
 .power-btn span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.turn-screen .hint {
+  margin: 14px 0 18px;
+  line-height: 1.45;
+}
+
+.turn-screen,
+.command-screen,
+.bloodline-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 3, 6, 0.55);
+  pointer-events: auto;
+}
+
+.command-panel {
+  width: min(420px, calc(100% - 32px));
+  padding: 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+.command-wheel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.bloodline-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.bloodline-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+}
+
+.bloodline-row span {
   color: var(--muted);
   font-size: 13px;
 }

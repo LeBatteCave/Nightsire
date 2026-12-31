@@ -17,6 +17,8 @@ export interface PadFrame {
   visionPressed: boolean;
   sensesPressed: boolean;
   carryPressed: boolean;
+  commandsPressed: boolean;
+  bloodlinePressed: boolean;
   pausePressed: boolean;
   confirmPressed: boolean;
   backPressed: boolean;
@@ -91,6 +93,8 @@ export class GamepadInput {
       visionPressed: just(12),
       sensesPressed: just(13),
       carryPressed: just(11),
+      commandsPressed: just(6),
+      bloodlinePressed: false,
       pausePressed: just(9),
       confirmPressed: just(0),
       backPressed: just(1),
@@ -148,6 +152,8 @@ function emptyPad(using: boolean): PadFrame {
     visionPressed: false,
     sensesPressed: false,
     carryPressed: false,
+    commandsPressed: false,
+    bloodlinePressed: false,
     pausePressed: false,
     confirmPressed: false,
     backPressed: false,

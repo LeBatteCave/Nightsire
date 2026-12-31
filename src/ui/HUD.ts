@@ -15,6 +15,7 @@ export class HUD {
   private levelEl: HTMLElement;
   private noticeEl: HTMLElement;
   private tribeEl: HTMLElement;
+  private bloodlineEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "hud");
@@ -42,7 +43,8 @@ export class HUD {
     this.levelEl = el("div", "hud-level", "Level 1");
     this.noticeEl = el("div", "level-notice");
     this.tribeEl = el("div", "tribe-panel");
-    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.tribeEl, this.promptEl, this.causeEl, this.lockHint, this.controls);
+    this.bloodlineEl = el("div", "bloodline-hud");
+    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.tribeEl, this.bloodlineEl, this.promptEl, this.causeEl, this.lockHint, this.controls);
     parent.append(this.root);
   }
 
@@ -65,6 +67,7 @@ export class HUD {
     levelText = "",
     notice = "",
     tribe = "",
+    bloodline = "",
   ): void {
     this.nameEl.textContent = name;
     this.healthFill.style.width = `${Math.max(0, Math.min(100, health))}%`;
@@ -74,8 +77,8 @@ export class HUD {
       ? "Left stick move · Right stick look · A jump · B crouch · Start pause"
       : "Hold left or right mouse and drag to look · Q/E or arrows also turn";
     this.controls.textContent = usingGamepad
-      ? "L3 or R2 run · Square attack · Triangle feed · L1 dodge · Start pause"
-      : "WASD move · F claw · R feed · X dodge · Tab powers · N night eyes · V senses · G carry · B dash";
+      ? "L3 or R2 run · Square attack · Triangle feed · L1 dodge · L2 commands · Start pause"
+      : "WASD move · F claw · R feed · X dodge · Tab powers · T commands · H bloodline · 1-5 orders";
     this.timeEl.textContent = timeLabel;
     this.shelterEl.textContent = hunger ? `${shelter} · ${hunger}` : shelter;
     this.promptEl.textContent = prompt;
@@ -87,6 +90,8 @@ export class HUD {
     this.noticeEl.hidden = notice.length === 0;
     this.tribeEl.textContent = tribe;
     this.tribeEl.hidden = tribe.length === 0;
+    this.bloodlineEl.textContent = bloodline;
+    this.bloodlineEl.hidden = bloodline.length === 0;
     this.shelterEl.classList.toggle("danger", burning);
     this.burn.style.opacity = burning ? "1" : "0";
   }

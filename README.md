@@ -2,7 +2,7 @@
 
 Nightsire is a stylized 3D browser game. You play the first vampire, near the beginning of time, before humans have fully become human.
 
-This build includes the title screen, character creator, a prehistoric open world, and vampire survival. Blood hunger drains over time, faster when running or fighting. Animals and a few proto-humans wander the land. Sunlight damage is turned off for now. The day and night cycle still runs.
+This build includes the title screen, character creator, a prehistoric open world, vampire survival, tribes, and a bloodline. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now, for you and for fledglings. The day and night cycle still runs.
 
 ## Play
 
@@ -42,12 +42,14 @@ The built files are in `dist/` and can be hosted as a static site.
 | Senses | V, after learning Senses |
 | Carry and throw | G, after learning Carry and throw |
 | Burst dash | B, after learning Burst dash |
+| Bloodline commands | T, then Follow, Wait, Hunt, Guard, or Attack. 1–5 also give those orders |
+| Bloodline panel | H |
 | Pause | Esc |
 | Turn the character in the creator | Drag on the preview |
 
 Mouse look does not depend on mouse capture. Dragging always turns the camera.
 
-A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, R1 dashes, R3 carries, D-pad up toggles night eyes, D-pad down toggles senses, Select / Share opens powers, and Start / Options pauses. Menus, powers, and the character creator can be used with the controller.
+A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, R1 dashes, R3 carries, L2 opens bloodline commands, D-pad up toggles night eyes, D-pad down toggles senses, Select / Share opens powers, and Start / Options pauses. Menus, powers, commands, the bloodline panel, and the character creator can be used with the controller.
 
 Phone and touch controls are planned later. Input is kept in its own module so that can be added without rewriting movement.
 
@@ -59,9 +61,11 @@ Blood is hunger. It drains slowly while you stand, and faster while you run, cla
 
 Feeding, hunting, fighting, and exploring new ground earn experience. A level-up gives a power point. Open Powers to learn Strength, Speed, Night vision, or Senses. Influence grows when you feed on proto-humans, spare a downed proto-human, or bring down a wolf or bear. Night eyes and senses drain blood while they are on.
 
+The bloodline opens at level 2 and Influence 10. Feed on a tribe member, then choose to turn them instead of draining them. A fledgling rises with a primitive name you can change. They follow, wait, hunt, guard, or attack on your order. Each has health and their own blood hunger, and they hunt and feed themselves when they can. They level slowly and can die. How many you may keep grows with your level. Turning someone raises that tribe's Fear and Reverence. Walk with fledglings to see them listed; press H for the bloodline panel.
+
 ## Save
 
-Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, powers, influence, and the tribes. Older saves are upgraded automatically.
+Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, powers, influence, the tribes, and your bloodline. Older saves are upgraded automatically.
 
 The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the default. The choice is remembered in this browser.
 
@@ -75,6 +79,7 @@ The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the 
 - `src/survival` — hunger and sound cues
 - `src/progress` — experience, powers, and influence
 - `src/tribes` — proto-human camps, routines, and attitudes
+- `src/bloodline` — turning, fledglings, and their orders
 - `src/save` — versioned browser save
 - `src/ui` — title, creator, pause, HUD
 - `ROADMAP.md` — the eight planned steps
