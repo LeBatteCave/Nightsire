@@ -25,6 +25,7 @@ import { hungerLabel } from "../survival/Hunger";
 import { Progress, type PowerId } from "../progress/Progress";
 import { PowerMenu } from "../ui/PowerMenu";
 import { CHUNK_SIZE } from "../world/Height";
+import { Tribes } from "../tribes/Tribes";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -68,8 +69,10 @@ export class Game {
   private creatorFX: PostFX;
   private fxTime = 0;
   private readonly wildlife = new Wildlife(this.world);
+  private readonly tribes = new Tribes(this.world);
   private readonly audio = new AudioCues();
   private feedPrompt = "";
+  private tribePanel = "";
   private causeTimer = 0;
 
   constructor(
@@ -100,7 +103,9 @@ export class Game {
     this.world.update(SPAWN.x, SPAWN.z);
     this.worldScene.add(this.world.chunks.group);
     this.worldScene.add(this.wildlife.group);
+    this.worldScene.add(this.tribes.group);
     this.wildlife.setVisible(false);
+    this.tribes.setVisible(false);
     this.sky = new SkyCycle(this.worldScene, this.sunLight, this.hemiLight);
 
     this.previewModel = new CharacterModel(this.appearance);
@@ -170,6 +175,7 @@ export class Game {
         blood: this.controller?.blood ?? 0,
         creatures: this.wildlife.summary(),
         progress: this.progress.toSave(),
+        tribes: this.tribes.summary(),
         feeding: this.controller?.feeding ?? false,
       }),
       setBlood: (blood: number) => {
@@ -393,6 +399,7 @@ export class Game {
       this.causeTimer > 0 ? this.controller.damageCause : "",
       `Level ${this.progress.level} · Influence ${this.progress.influence}`,
       this.progress.notice || this.senseText(),
+      this.tribePanel,
     );
   }
 
@@ -414,8 +421,41 @@ export class Game {
       state.attack,
       state.feed,
     );
-    this.controller.feeding = result.feeding;
-    this.feedPrompt = result.feedPrompt ?? "";
+    const tribe = this.tribes.update(
+      dt,
+      {
+        x: this.controller.position.x,
+        y: this.controller.position.y,
+        z: this.controller.position.z,
+        facing: this.controller.facing,
+        crouching: this.controller.crouching,
+        running: this.controller.running,
+        speed: this.controller.speed,
+        dodging: this.controller.dodging,
+      },
+      this.skyState?.isNight ?? true,
+      this.progress.influence,
+      state.attack && !result.hit,
+      state.feed && !result.feeding && result.fedBlood <= 0,
+    );
+    this.controller.feeding = result.feeding || tribe.feeding;
+    this.feedPrompt = tribe.feedPrompt ?? result.feedPrompt ?? "";
+    this.tribePanel = tribe.panel ?? "";
+    if (tribe.playerDamage > 0) {
+      this.controller.takeDamage(tribe.playerDamage, "Spear");
+      this.audio.play("hurt");
+    }
+    if (tribe.fedBlood > 0) {
+      this.controller.feed(tribe.fedBlood);
+      this.progress.addXp(28);
+      this.progress.addInfluence(5);
+      this.audio.play("feed");
+    }
+    if (tribe.hit) this.progress.addXp(5);
+    if (tribe.offeringBlood > 0) {
+      this.controller.feed(tribe.offeringBlood);
+      this.progress.show("The tribe left an offering.");
+    }
     if (result.playerDamage > 0) {
       this.controller.takeDamage(result.playerDamage, "Wounded");
       this.audio.play("hurt");
@@ -429,7 +469,10 @@ export class Game {
     if (result.hit) this.progress.addXp(5);
     for (const kind of result.downed) {
       this.progress.addXp(16);
-      if (kind === "wolf" || kind === "bear") this.progress.addInfluence(3);
+      if (kind === "wolf" || kind === "bear") {
+        this.progress.addInfluence(3);
+        this.tribes.noteBeastKilled(this.controller.position.x, this.controller.position.z);
+      }
     }
     if (result.spared > 0) this.progress.addInfluence(2 * result.spared);
     this.progress.visit(`${Math.floor(this.controller.position.x / CHUNK_SIZE)},${Math.floor(this.controller.position.z / CHUNK_SIZE)}`);
@@ -531,12 +574,14 @@ export class Game {
     this.nightVision = !this.nightVision;
     document.body.classList.toggle("night-vision", this.nightVision);
     this.progress.show(this.nightVision ? "Night eyes open." : "Night eyes close.");
+    if (this.controller) this.tribes.notePowerSeen(this.controller.position.x, this.controller.position.z, this.progress.influence);
   }
 
   private toggleSenses(): void {
     this.senses = !this.senses;
     this.wildlife.setHighlight(this.senses);
     this.progress.show(this.senses ? "You hear the living." : "The heartbeat fades.");
+    if (this.controller) this.tribes.notePowerSeen(this.controller.position.x, this.controller.position.z, this.progress.influence);
   }
 
   private tryCarry(): void {
@@ -647,6 +692,7 @@ export class Game {
     this.menuNav.reset(this.title.root);
     if (this.playerModel) this.playerModel.root.visible = false;
     this.wildlife.setVisible(false);
+    this.tribes.setVisible(false);
     this.title.setVisible(true, loadSave() !== null);
     this.creator.setVisible(false);
     this.pause.setVisible(false);
@@ -678,6 +724,7 @@ export class Game {
     this.nightVision = false;
     this.senses = false;
     this.wildlife.reset();
+    this.tribes.reset();
     this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
     this.follow.yaw = Math.PI;
     this.follow.pitch = 0.28;
@@ -700,6 +747,7 @@ export class Game {
       explored: save.progress.explored,
     });
     this.wildlife.reset();
+    this.tribes.reset(save.tribes);
     this.spawnPlayer(
       save.player.x,
       save.player.y,
@@ -738,6 +786,7 @@ export class Game {
     this.menuNav.clear();
     if (this.playerModel) this.playerModel.root.visible = true;
     this.wildlife.setVisible(true);
+    this.tribes.setVisible(true);
     this.audio.unlock();
     this.title.setVisible(false, false);
     this.creator.setVisible(false);
@@ -792,6 +841,7 @@ export class Game {
       },
       timeOfDay: this.sky.timeOfDay,
       progress: this.progress.toSave(),
+      tribes: this.tribes.toSave(),
     };
     writeSave(save);
     if (this.mode === "paused") this.pause.showSaved();

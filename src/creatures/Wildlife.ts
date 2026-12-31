@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { isWater, terrainHeight, terrainSlope, WATER_LEVEL } from "../world/Height";
 import type { World } from "../world/World";
-import { createCamp, createCreatureModel, type CreatureKind } from "./CreatureModels";
+import { createCreatureModel, type CreatureKind } from "./CreatureModels";
 
 export interface PlayerPresence {
   x: number;
@@ -71,13 +71,7 @@ const SPAWNS: { kind: CreatureKind; x: number; z: number; fighter?: boolean }[] 
   { kind: "wolf", x: 18, z: -64 },
   { kind: "bear", x: 96, z: 42 },
   { kind: "bear", x: -86, z: -28 },
-  { kind: "proto", x: 32, z: -30, fighter: true },
-  { kind: "proto", x: 38, z: -34 },
-  { kind: "proto", x: 30, z: -38 },
-  { kind: "proto", x: 40, z: -28 },
 ];
-
-export const CAMP = { x: 35, z: -33 };
 
 export class Wildlife {
   readonly group = new THREE.Group();
@@ -95,10 +89,6 @@ export class Wildlife {
 
   constructor(private readonly world: World) {
     this.group.name = "wildlife";
-    const camp = createCamp();
-    const spot = drySpot(CAMP.x, CAMP.z);
-    camp.position.set(spot.x, terrainHeight(spot.x, spot.z), spot.z);
-    this.group.add(camp);
     for (const spawn of SPAWNS) this.spawn(spawn.kind, spawn.x, spawn.z, spawn.fighter === true);
   }
 

@@ -55,13 +55,13 @@ Phone and touch controls are planned later. Input is kept in its own module so t
 
 The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full day lasts about four minutes. New games start at night. Sunlight does not drain health in this build.
 
-Blood is hunger. It drains slowly while you stand, and faster while you run, claw, or dodge. When blood is low you move slower. At zero, health starts to fall. Crouch to sneak closer. Deer, boar, and proto-humans can be fed on if they have not noticed you. Wolves and cave bears fight back, and must be brought down first. A camp of proto-humans sits southeast of the start.
+Blood is hunger. It drains slowly while you stand, and faster while you run, claw, or dodge. When blood is low you move slower. At zero, health starts to fall. Crouch to sneak closer. Deer, boar, and proto-humans can be fed on if they have not noticed you. Wolves and cave bears fight back, and must be brought down first. Three proto-human tribes live in camps: River camp southeast of the start, West camp, and East camp. They gather and hunt by day and sleep around their fires at night. Each tribe remembers Fear and Reverence. Feeding on them raises fear. Killing beasts near them, using powers where they can see, and your Influence raise reverence. They may flee, hide, fight with spears, or leave an offering. Over time they gain better tools, more shelters, and a totem, and their numbers can grow or shrink. Walk near a camp to see the tribe panel.
 
 Feeding, hunting, fighting, and exploring new ground earn experience. A level-up gives a power point. Open Powers to learn Strength, Speed, Night vision, or Senses. Influence grows when you feed on proto-humans, spare a downed proto-human, or bring down a wolf or bear. Night eyes and senses drain blood while they are on.
 
 ## Save
 
-Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, powers, and influence. Older saves are upgraded automatically.
+Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, powers, influence, and the tribes. Older saves are upgraded automatically.
 
 The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the default. The choice is remembered in this browser.
 
@@ -74,6 +74,7 @@ The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the 
 - `src/creatures` — wildlife, proto-humans, and the camp
 - `src/survival` — hunger and sound cues
 - `src/progress` — experience, powers, and influence
+- `src/tribes` — proto-human camps, routines, and attitudes
 - `src/save` — versioned browser save
 - `src/ui` — title, creator, pause, HUD
 - `ROADMAP.md` — the eight planned steps

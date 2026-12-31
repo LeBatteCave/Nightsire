@@ -14,6 +14,7 @@ export class HUD {
   private causeEl: HTMLElement;
   private levelEl: HTMLElement;
   private noticeEl: HTMLElement;
+  private tribeEl: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "hud");
@@ -40,7 +41,8 @@ export class HUD {
     this.causeEl = el("div", "damage-cause");
     this.levelEl = el("div", "hud-level", "Level 1");
     this.noticeEl = el("div", "level-notice");
-    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.promptEl, this.causeEl, this.lockHint, this.controls);
+    this.tribeEl = el("div", "tribe-panel");
+    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.tribeEl, this.promptEl, this.causeEl, this.lockHint, this.controls);
     parent.append(this.root);
   }
 
@@ -62,6 +64,7 @@ export class HUD {
     cause = "",
     levelText = "",
     notice = "",
+    tribe = "",
   ): void {
     this.nameEl.textContent = name;
     this.healthFill.style.width = `${Math.max(0, Math.min(100, health))}%`;
@@ -82,6 +85,8 @@ export class HUD {
     this.levelEl.textContent = levelText;
     this.noticeEl.textContent = notice;
     this.noticeEl.hidden = notice.length === 0;
+    this.tribeEl.textContent = tribe;
+    this.tribeEl.hidden = tribe.length === 0;
     this.shelterEl.classList.toggle("danger", burning);
     this.burn.style.opacity = burning ? "1" : "0";
   }
