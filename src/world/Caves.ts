@@ -150,13 +150,26 @@ export function createCaveMesh(cave: CaveDef): THREE.Group {
   floor.receiveShadow = true;
   group.add(floor);
 
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.4, 6, 10, Math.PI), rock);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.48, 7, 12, Math.PI), rock);
   mouth.rotation.y = yaw + Math.PI;
   const entrance = cavePoint(cave, 0, -0.15);
   mouth.position.set(entrance.x, cave.floorY + 1.5, entrance.z);
   group.add(mouth);
+  for (const side of [-1, 1]) {
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), rock);
+    const lip = cavePoint(cave, side * 1.7, -0.4);
+    boulder.position.set(lip.x, cave.floorY + 0.45, lip.z);
+    boulder.scale.set(1.1, 0.8, 1.3);
+    boulder.castShadow = true;
+    boulder.receiveShadow = true;
+    group.add(boulder);
+  }
+  const recess = new THREE.Mesh(new THREE.CircleGeometry(1.35, 10), dark);
+  recess.position.set(entrance.x, cave.floorY + 1.35, entrance.z);
+  recess.rotation.y = yaw;
+  group.add(recess);
 
-  const light = new THREE.PointLight(0xc4a080, 0.35, 9, 1.8);
+  const light = new THREE.PointLight(0x8a7060, 0.16, 8, 2);
   light.position.set(chamber.x, cave.floorY + 2.4, chamber.z);
   group.add(light);
 

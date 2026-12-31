@@ -20,6 +20,14 @@ function part(
   return mesh;
 }
 
+function limb(material: THREE.Material, x: number, y: number, z: number, length: number, radius: number): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  const mesh = part(new THREE.CapsuleGeometry(radius, length, 3, 6), material, 0, -length * 0.5, 0);
+  group.add(mesh);
+  return group;
+}
+
 export function createCreatureModel(kind: CreatureKind): THREE.Group {
   const root = new THREE.Group();
   root.name = kind;
@@ -32,65 +40,125 @@ export function createCreatureModel(kind: CreatureKind): THREE.Group {
 }
 
 function buildDeer(root: THREE.Group): void {
-  const hide = mat(0x8a6238);
-  const dark = mat(0x5c3d24);
-  root.add(part(new THREE.BoxGeometry(0.38, 0.42, 0.95), hide, 0, 0.78, 0));
-  root.add(part(new THREE.BoxGeometry(0.22, 0.22, 0.28), hide, 0, 1.02, 0.52));
-  root.add(part(new THREE.BoxGeometry(0.16, 0.28, 0.16), dark, 0, 1.22, 0.62));
+  const hide = mat(0x7a5530, 0.78);
+  const dark = mat(0x4a301c, 0.82);
+  const belly = mat(0xa78458, 0.8);
+  const body = part(new THREE.CapsuleGeometry(0.2, 0.62, 4, 8), hide, 0, 0.78, 0);
+  body.rotation.x = Math.PI / 2;
+  root.add(body);
+  root.add(part(new THREE.SphereGeometry(0.16, 8, 6), belly, 0, 0.68, 0.02));
+  const neck = part(new THREE.CapsuleGeometry(0.07, 0.22, 3, 6), hide, 0, 1.02, 0.42);
+  neck.rotation.x = 0.7;
+  root.add(neck);
+  root.add(part(new THREE.SphereGeometry(0.12, 8, 6), hide, 0, 1.16, 0.58));
+  root.add(part(new THREE.SphereGeometry(0.035, 6, 4), dark, -0.05, 1.18, 0.68));
+  root.add(part(new THREE.SphereGeometry(0.035, 6, 4), dark, 0.05, 1.18, 0.68));
+  const legs: THREE.Group[] = [];
   for (const side of [-1, 1]) {
-    root.add(part(new THREE.CylinderGeometry(0.035, 0.04, 0.62, 5), dark, side * 0.12, 0.31, 0.28));
-    root.add(part(new THREE.CylinderGeometry(0.035, 0.04, 0.62, 5), dark, side * 0.12, 0.31, -0.28));
-    const antler = part(new THREE.CylinderGeometry(0.015, 0.02, 0.28, 4), dark, side * 0.08, 1.42, 0.58);
-    antler.rotation.z = side * 0.4;
+    legs.push(limb(dark, side * 0.12, 0.62, 0.28, 0.5, 0.035));
+    legs.push(limb(dark, side * 0.12, 0.62, -0.28, 0.5, 0.035));
+    const antler = part(new THREE.CylinderGeometry(0.012, 0.02, 0.32, 5), dark, side * 0.07, 1.4, 0.54);
+    antler.rotation.z = side * 0.45;
     root.add(antler);
+    root.add(part(new THREE.SphereGeometry(0.05, 6, 4), hide, side * 0.1, 1.22, 0.52));
   }
+  for (const leg of legs) root.add(leg);
+  root.userData.legs = legs;
 }
 
 function buildBoar(root: THREE.Group): void {
-  const hide = mat(0x4a3428);
-  root.add(part(new THREE.BoxGeometry(0.5, 0.42, 0.9), hide, 0, 0.48, 0));
-  root.add(part(new THREE.BoxGeometry(0.28, 0.24, 0.28), hide, 0, 0.5, 0.52));
-  root.add(part(new THREE.ConeGeometry(0.04, 0.16, 5), mat(0xd8c8a8), -0.08, 0.42, 0.68));
-  root.add(part(new THREE.ConeGeometry(0.04, 0.16, 5), mat(0xd8c8a8), 0.08, 0.42, 0.68));
+  const hide = mat(0x3e2c22, 0.9);
+  const body = part(new THREE.CapsuleGeometry(0.24, 0.55, 4, 8), hide, 0, 0.5, 0);
+  body.rotation.x = Math.PI / 2;
+  root.add(body);
+  root.add(part(new THREE.SphereGeometry(0.16, 8, 6), hide, 0, 0.5, 0.42));
+  root.add(part(new THREE.ConeGeometry(0.035, 0.16, 5), mat(0xd8c8a8, 0.45), -0.07, 0.42, 0.6));
+  root.add(part(new THREE.ConeGeometry(0.035, 0.16, 5), mat(0xd8c8a8, 0.45), 0.07, 0.42, 0.6));
+  const legs: THREE.Group[] = [];
   for (const side of [-1, 1]) {
-    root.add(part(new THREE.CylinderGeometry(0.05, 0.055, 0.32, 5), hide, side * 0.16, 0.16, 0.24));
-    root.add(part(new THREE.CylinderGeometry(0.05, 0.055, 0.32, 5), hide, side * 0.16, 0.16, -0.24));
+    legs.push(limb(hide, side * 0.16, 0.34, 0.22, 0.24, 0.045));
+    legs.push(limb(hide, side * 0.16, 0.34, -0.22, 0.24, 0.045));
   }
+  for (const leg of legs) root.add(leg);
+  root.userData.legs = legs;
 }
 
 function buildWolf(root: THREE.Group): void {
-  const hide = mat(0x6a6660);
-  const dark = mat(0x3a3834);
-  root.add(part(new THREE.BoxGeometry(0.34, 0.34, 0.9), hide, 0, 0.52, 0));
-  root.add(part(new THREE.BoxGeometry(0.22, 0.2, 0.28), hide, 0, 0.62, 0.52));
-  root.add(part(new THREE.ConeGeometry(0.08, 0.22, 5), dark, 0, 0.58, 0.72));
-  root.add(part(new THREE.BoxGeometry(0.08, 0.08, 0.28), dark, 0, 0.58, -0.55));
+  const hide = mat(0x5c5852, 0.88);
+  const dark = mat(0x2e2c28, 0.9);
+  const body = part(new THREE.CapsuleGeometry(0.16, 0.58, 4, 8), hide, 0, 0.52, 0);
+  body.rotation.x = Math.PI / 2;
+  root.add(body);
+  root.add(part(new THREE.SphereGeometry(0.13, 8, 6), hide, 0, 0.6, 0.4));
+  const snout = part(new THREE.ConeGeometry(0.06, 0.22, 6), dark, 0, 0.56, 0.58);
+  snout.rotation.x = Math.PI / 2;
+  root.add(snout);
+  root.add(part(new THREE.ConeGeometry(0.04, 0.12, 5), dark, -0.07, 0.74, 0.36));
+  root.add(part(new THREE.ConeGeometry(0.04, 0.12, 5), dark, 0.07, 0.74, 0.36));
+  const tail = part(new THREE.CapsuleGeometry(0.035, 0.28, 3, 5), dark, 0, 0.5, -0.48);
+  tail.rotation.x = 1.1;
+  root.add(tail);
+  const legs: THREE.Group[] = [];
   for (const side of [-1, 1]) {
-    root.add(part(new THREE.CylinderGeometry(0.04, 0.045, 0.4, 5), dark, side * 0.1, 0.2, 0.26));
-    root.add(part(new THREE.CylinderGeometry(0.04, 0.045, 0.4, 5), dark, side * 0.1, 0.2, -0.26));
+    legs.push(limb(dark, side * 0.1, 0.4, 0.24, 0.3, 0.035));
+    legs.push(limb(dark, side * 0.1, 0.4, -0.24, 0.3, 0.035));
   }
+  for (const leg of legs) root.add(leg);
+  root.userData.legs = legs;
 }
 
 function buildBear(root: THREE.Group): void {
-  const hide = mat(0x3d2a1c);
-  root.add(part(new THREE.BoxGeometry(0.7, 0.62, 1.15), hide, 0, 0.7, 0));
-  root.add(part(new THREE.BoxGeometry(0.38, 0.32, 0.34), hide, 0, 0.92, 0.62));
+  const hide = mat(0x3a281c, 0.92);
+  const body = part(new THREE.CapsuleGeometry(0.32, 0.7, 4, 8), hide, 0, 0.72, 0);
+  body.rotation.x = Math.PI / 2;
+  root.add(body);
+  root.add(part(new THREE.SphereGeometry(0.22, 8, 6), hide, 0, 0.9, 0.52));
+  root.add(part(new THREE.SphereGeometry(0.08, 6, 5), hide, -0.14, 1.08, 0.48));
+  root.add(part(new THREE.SphereGeometry(0.08, 6, 5), hide, 0.14, 1.08, 0.48));
+  const legs: THREE.Group[] = [];
   for (const side of [-1, 1]) {
-    root.add(part(new THREE.CylinderGeometry(0.09, 0.1, 0.48, 5), hide, side * 0.22, 0.24, 0.32));
-    root.add(part(new THREE.CylinderGeometry(0.09, 0.1, 0.48, 5), hide, side * 0.22, 0.24, -0.32));
+    legs.push(limb(hide, side * 0.22, 0.5, 0.3, 0.36, 0.08));
+    legs.push(limb(hide, side * 0.22, 0.5, -0.3, 0.36, 0.08));
   }
+  for (const leg of legs) root.add(leg);
+  root.userData.legs = legs;
 }
 
 function buildProto(root: THREE.Group): void {
-  const skin = mat(0x8d6a52, 0.7);
-  const hair = mat(0x2a2118);
-  root.add(part(new THREE.CapsuleGeometry(0.16, 0.28, 3, 6), skin, 0, 0.98, 0));
-  root.add(part(new THREE.SphereGeometry(0.16, 10, 8), skin, 0, 1.32, 0.02));
-  root.add(part(new THREE.SphereGeometry(0.17, 8, 6), hair, 0, 1.38, -0.02));
-  root.add(part(new THREE.BoxGeometry(0.1, 0.42, 0.1), skin, -0.24, 0.92, 0));
-  root.add(part(new THREE.BoxGeometry(0.1, 0.42, 0.1), skin, 0.24, 0.92, 0));
-  root.add(part(new THREE.BoxGeometry(0.12, 0.55, 0.12), skin, -0.1, 0.32, 0));
-  root.add(part(new THREE.BoxGeometry(0.12, 0.55, 0.12), skin, 0.1, 0.32, 0));
+  const skin = mat(0x8a654c, 0.62);
+  const hair = mat(0x241c16, 0.78);
+  root.add(part(new THREE.CapsuleGeometry(0.15, 0.32, 4, 8), skin, 0, 1.02, 0));
+  root.add(part(new THREE.SphereGeometry(0.15, 12, 8), skin, 0, 1.36, 0.02));
+  root.add(part(new THREE.SphereGeometry(0.16, 8, 6), hair, 0, 1.42, -0.02));
+  root.add(part(new THREE.SphereGeometry(0.03, 6, 4), mat(0x2a1c16, 0.4), -0.05, 1.38, 0.14));
+  root.add(part(new THREE.SphereGeometry(0.03, 6, 4), mat(0x2a1c16, 0.4), 0.05, 1.38, 0.14));
+  const arms: THREE.Group[] = [];
+  const legs: THREE.Group[] = [];
+  arms.push(limb(skin, -0.22, 1.16, 0, 0.38, 0.045));
+  arms.push(limb(skin, 0.22, 1.16, 0, 0.38, 0.045));
+  legs.push(limb(skin, -0.09, 0.78, 0, 0.62, 0.055));
+  legs.push(limb(skin, 0.09, 0.78, 0, 0.62, 0.055));
+  for (const item of [...arms, ...legs]) root.add(item);
+  root.userData.legs = legs;
+  root.userData.arms = arms;
+}
+
+export function animateCreature(root: THREE.Group, time: number, moving: boolean, down: boolean): void {
+  const legs = root.userData.legs as THREE.Group[] | undefined;
+  const arms = root.userData.arms as THREE.Group[] | undefined;
+  if (down) {
+    root.rotation.z = Math.PI / 2;
+    return;
+  }
+  root.rotation.z = 0;
+  if (!legs) return;
+  const swing = moving ? Math.sin(time * 8) * 0.45 : Math.sin(time * 1.6) * 0.04;
+  legs.forEach((leg, index) => {
+    leg.rotation.x = (index % 2 === 0 ? swing : -swing);
+  });
+  arms?.forEach((arm, index) => {
+    arm.rotation.x = (index % 2 === 0 ? -swing : swing) * 0.7;
+  });
 }
 
 export function createCamp(): THREE.Group {

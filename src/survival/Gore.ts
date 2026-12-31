@@ -29,7 +29,7 @@ export class Gore {
   });
 
   burst(x: number, y: number, z: number, groundY: number): void {
-    const count = this.level === "full" ? 14 : 5;
+    const count = this.level === "full" ? 22 : 6;
     for (let i = 0; i < count; i += 1) {
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.035, 5, 4), this.dropMat);
       mesh.position.set(x, y + 1.1, z);

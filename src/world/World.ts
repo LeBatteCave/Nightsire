@@ -14,6 +14,7 @@ export class World {
 
   tick(dt: number): void {
     this.chunks.tick(dt);
+    this.crash.update(dt);
   }
 
   setGrassCount(count: number): void {

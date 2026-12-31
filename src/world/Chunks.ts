@@ -60,10 +60,9 @@ function buildTerrain(cx: number, cz: number, lod: number): THREE.Mesh {
   if (!(positions instanceof THREE.BufferAttribute)) {
     throw new Error("Chunk terrain is missing positions.");
   }
-  const colors = new Float32Array(positions.count * 3);
+  const splat = new Float32Array(positions.count * 4);
   const originX = cx * CHUNK_SIZE;
   const originZ = cz * CHUNK_SIZE;
-  const color = new THREE.Color();
 
   for (let i = 0; i < positions.count; i += 1) {
     const x = originX + positions.getX(i);
@@ -72,30 +71,74 @@ function buildTerrain(cx: number, cz: number, lod: number): THREE.Mesh {
     positions.setY(i, y);
     const slope = terrainSlope(x, z);
     const wet = moisture(x, z);
-    if (y < WATER_LEVEL + 0.15) color.setRGB(0.28, 0.26, 0.2);
-    else if (slope > 0.85) color.setRGB(0.34, 0.3, 0.27);
-    else if (wet > 0.55) color.setRGB(0.22, 0.3, 0.18);
-    else color.setRGB(0.3, 0.24, 0.18);
-    colors[i * 3] = color.r;
-    colors[i * 3 + 1] = color.g;
-    colors[i * 3 + 2] = color.b;
+    let mud = y < WATER_LEVEL + 0.55 ? 1 : wet > 0.62 ? 0.72 : 0.08;
+    let rock = THREE.MathUtils.clamp((slope - 0.42) / 0.55, 0, 1);
+    let grass = THREE.MathUtils.clamp((wet - 0.28) * 1.6, 0.12, 1) * (1 - rock);
+    let dirt = Math.max(0.08, 1 - grass - rock - mud * 0.35);
+    const sum = grass + dirt + rock + mud;
+    splat[i * 4] = grass / sum;
+    splat[i * 4 + 1] = dirt / sum;
+    splat[i * 4 + 2] = rock / sum;
+    splat[i * 4 + 3] = mud / sum;
   }
 
-  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute("splat", new THREE.BufferAttribute(splat, 4));
   geometry.computeVertexNormals();
   const textures = worldTextures();
-  const mesh = new THREE.Mesh(
-    geometry,
-    new THREE.MeshStandardMaterial({
-      map: textures.grass,
-      normalMap: textures.grassNormal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.02,
-      flatShading: false,
-    }),
-  );
+  const material = new THREE.MeshStandardMaterial({
+    map: textures.grass,
+    normalMap: textures.grassNormal,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.9,
+    metalness: 0.02,
+    flatShading: false,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.dirtMap = { value: textures.dirt };
+    shader.uniforms.rockMap = { value: textures.rock };
+    shader.uniforms.mudMap = { value: textures.mud };
+    shader.uniforms.dirtNormal = { value: textures.dirtNormal };
+    shader.uniforms.rockNormal = { value: textures.rockNormal };
+    shader.uniforms.mudNormal = { value: textures.mudNormal };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec4 splat;\nvarying vec4 vSplat;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSplat = splat;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+         uniform sampler2D dirtMap;
+         uniform sampler2D rockMap;
+         uniform sampler2D mudMap;
+         uniform sampler2D dirtNormal;
+         uniform sampler2D rockNormal;
+         uniform sampler2D mudNormal;
+         varying vec4 vSplat;`,
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#ifdef USE_MAP
+           vec4 grassC = texture2D(map, vMapUv);
+           vec4 dirtC = texture2D(dirtMap, vMapUv * 0.82);
+           vec4 rockC = texture2D(rockMap, vMapUv * 0.64);
+           vec4 mudC = texture2D(mudMap, vMapUv * 0.74);
+           diffuseColor *= grassC * vSplat.x + dirtC * vSplat.y + rockC * vSplat.z + mudC * vSplat.w;
+         #endif`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#ifdef USE_NORMALMAP_TANGENTSPACE
+           vec3 grassN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0;
+           vec3 dirtN = texture2D(dirtNormal, vNormalMapUv * 0.82).xyz * 2.0 - 1.0;
+           vec3 rockN = texture2D(rockNormal, vNormalMapUv * 0.64).xyz * 2.0 - 1.0;
+           vec3 mudN = texture2D(mudNormal, vNormalMapUv * 0.74).xyz * 2.0 - 1.0;
+           vec3 mapN = normalize(grassN * vSplat.x + dirtN * vSplat.y + rockN * vSplat.z + mudN * vSplat.w);
+           mapN.xy *= normalScale;
+           normal = normalize(tbn * mapN);
+         #endif`,
+      );
+  };
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(originX, 0, originZ);
   mesh.receiveShadow = true;
   return mesh;
@@ -109,9 +152,10 @@ function addSway(material: THREE.MeshStandardMaterial, amount: number): void {
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-         float sway = sin(uTime * 1.4 + transformed.x * 0.15 + transformed.z * 0.12) * ${amount.toFixed(3)};
-         transformed.x += sway;
-         transformed.z += sway * 0.6;`,
+         float sway = sin(uTime * 1.7 + transformed.x * 0.18 + transformed.z * 0.14) * ${amount.toFixed(3)};
+         float gust = sin(uTime * 0.55 + transformed.z * 0.05) * ${ (amount * 0.45).toFixed(3) };
+         transformed.x += sway + gust;
+         transformed.z += sway * 0.55;`,
       );
     material.userData.shader = shader;
   };
@@ -126,13 +170,13 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
   const rockGeo = new THREE.DodecahedronGeometry(0.7, 0);
   const bushGeo = new THREE.SphereGeometry(0.45, 5, 4);
   const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2f4a34, roughness: 0.86, flatShading: false });
-  addSway(foliageMat, 0.08);
+  addSway(foliageMat, 0.14);
   swayMaterials.push(foliageMat);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a281c, roughness: 0.95, flatShading: true });
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 0.92, flatShading: true });
   const bushMat = new THREE.MeshStandardMaterial({ color: 0x314636, roughness: 0.9, flatShading: true });
 
-  const treeCount = lod === 0 ? 36 : 14;
+  const treeCount = lod === 0 ? 48 : 16;
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
   const crowns = new THREE.InstancedMesh(treeGeo, foliageMat, treeCount);
   trunks.castShadow = lod === 0;
@@ -169,7 +213,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
   crowns.computeBoundingSphere();
   chunk.group.add(trunks, crowns);
 
-  const rockCount = lod === 0 ? 8 : 3;
+  const rockCount = lod === 0 ? 14 : 4;
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
   rocks.castShadow = lod === 0;
   let rocksPlaced = 0;
@@ -197,7 +241,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
     const grassGeo = new THREE.ConeGeometry(0.08, 0.55, 3);
     grassGeo.translate(0, 0.27, 0);
     const grassMat = new THREE.MeshStandardMaterial({ color: 0x4d6a38, roughness: 0.9 });
-    addSway(grassMat, 0.12);
+    addSway(grassMat, 0.18);
     swayMaterials.push(grassMat);
     const grass = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
     const originX = chunk.cx * CHUNK_SIZE;
@@ -223,9 +267,11 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
   }
 
   if (lod === 0) {
-    const bushes = new THREE.InstancedMesh(bushGeo, bushMat, 12);
+    addSway(bushMat, 0.1);
+    swayMaterials.push(bushMat);
+    const bushes = new THREE.InstancedMesh(bushGeo, bushMat, 18);
     let bushesPlaced = 0;
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 18; i += 1) {
       const seed = chunk.cx * 3331 + chunk.cz * 9151 + i * 13;
       const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 2);
       const z = originZ + (seeded(seed + 1) - 0.5) * (CHUNK_SIZE - 2);
@@ -241,6 +287,27 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
     bushes.instanceMatrix.needsUpdate = true;
     bushes.computeBoundingSphere();
     chunk.group.add(bushes);
+
+    const clutterGeo = new THREE.DodecahedronGeometry(0.12, 0);
+    const clutterMat = new THREE.MeshStandardMaterial({ color: 0x4a4036, roughness: 0.95 });
+    const clutter = new THREE.InstancedMesh(clutterGeo, clutterMat, 16);
+    let clutterPlaced = 0;
+    for (let i = 0; i < 16; i += 1) {
+      const seed = chunk.cx * 6113 + chunk.cz * 2741 + i * 23;
+      const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 2);
+      const z = originZ + (seeded(seed + 5) - 0.5) * (CHUNK_SIZE - 2);
+      if (isWater(x, z) || Math.hypot(x - CRASH.x, z - CRASH.z) < 14) continue;
+      dummy.position.set(x, terrainHeight(x, z) + 0.05, z);
+      dummy.scale.setScalar(0.6 + seeded(seed + 2) * 0.9);
+      dummy.rotation.set(seeded(seed + 3), seeded(seed + 4) * 4, 0);
+      dummy.updateMatrix();
+      clutter.setMatrixAt(clutterPlaced, dummy.matrix);
+      clutterPlaced += 1;
+    }
+    clutter.count = clutterPlaced;
+    clutter.instanceMatrix.needsUpdate = true;
+    clutter.computeBoundingSphere();
+    chunk.group.add(clutter);
   }
 }
 
@@ -259,11 +326,11 @@ export class ChunkWorld {
     this.water = new THREE.Mesh(
       new THREE.PlaneGeometry(CHUNK_SIZE * (LOAD_RADIUS * 2 + 2), CHUNK_SIZE * (LOAD_RADIUS * 2 + 2)),
       new THREE.MeshStandardMaterial({
-        color: 0x1a4254,
-        roughness: 0.12,
-        metalness: 0.35,
+        color: 0x163844,
+        roughness: 0.08,
+        metalness: 0.48,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.82,
         depthWrite: false,
         normalMap: worldTextures().water,
         normalScale: new THREE.Vector2(0.45, 0.45),
@@ -288,8 +355,8 @@ export class ChunkWorld {
     this.windTime += dt;
     const water = this.water.material;
     if (water instanceof THREE.MeshStandardMaterial && water.normalMap) {
-      water.normalMap.offset.x += dt * 0.03;
-      water.normalMap.offset.y += dt * 0.02;
+      water.normalMap.offset.x += dt * 0.08;
+      water.normalMap.offset.y += dt * 0.045;
     }
     for (const material of this.swayMaterials) {
       const shader = material.userData.shader as { uniforms: { uTime: { value: number } } } | undefined;

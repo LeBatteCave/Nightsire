@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { terrainHeight, terrainSlope } from "../world/Height";
 import type { World } from "../world/World";
-import { createCreatureModel } from "../creatures/CreatureModels";
+import { animateCreature, createCreatureModel } from "../creatures/CreatureModels";
 import type { PlayerPresence } from "../creatures/Wildlife";
 import {
   CAMP_SITES,
@@ -618,6 +618,8 @@ export class Tribes {
     const y = this.world.groundHeight(member.x, member.z);
     member.model.position.set(member.x, y, member.z);
     member.model.rotation.y = member.facing;
+    const moving = member.state === "routine" || member.state === "flee" || member.state === "fight";
+    animateCreature(member.model, performance.now() * 0.001 + member.x, moving, member.state === "down");
     member.torch.visible = this.era.torches && night && (member.role === "watchman" || member.role === "hunter");
   }
 

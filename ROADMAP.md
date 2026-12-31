@@ -9,4 +9,4 @@
 - [x] 7. Your bloodline: removed. Turning humans and fledgling companions are no longer in the game.
 - [x] 8. The ages: time moves forward and humanity evolves around you
 
-Later additions: fangs and eye glow stay hidden until feeding or combat. Year 0 begins with the crash, the red mist, and the ship at the center of the map. The look is darker and moodier, with blood, an 18+ warning, and optional non-sexual nudity for adults only.
+Later additions: fangs and eye glow stay hidden until feeding or combat. Year 0 begins with the crash, the red mist, and the ship at the center of the map. The look is darker and moodier, with blood, an 18+ warning, and optional non-sexual nudity for adults only. People, animals, ground, rivers, caves, and the crash fire were given a further realism pass.
