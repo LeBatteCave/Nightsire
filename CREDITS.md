@@ -1,6 +1,11 @@
 # Credits
 
-Nightsire uses no paid art, models, or sound. The landscape, character, creatures, textures, interface, and sound cues are original procedural work made for this game. No third-party texture, model, or HDRI packs were added in the graphics pass. Terrain normal maps are generated from those procedural textures. The link-preview image was generated for this project.
+Nightsire uses no paid art, models, or sound. Characters, creatures, the interface, and sound cues are original procedural work made for this game. The link-preview image was generated for this project.
+
+Ground maps are CC0 textures from [Poly Haven](https://polyhaven.com/), resized to 512 px for the browser:
+- Aerial Grass Rock, forest ground, brown mud with leaves, and rock face. Color and OpenGL normal maps.
+
+If those files fail to load, the game falls back to procedural ground textures.
 
 ## Libraries
 

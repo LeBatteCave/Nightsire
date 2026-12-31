@@ -44,6 +44,10 @@ export class CrashSite {
   private readonly hatch: THREE.Mesh;
   private readonly bubble: THREE.Mesh;
   private readonly mistBits: THREE.Mesh[] = [];
+  private readonly smoke: THREE.Mesh[] = [];
+  private readonly embers: THREE.Mesh[] = [];
+  private heat: THREE.PointLight | null = null;
+  private fireTime = 0;
 
   constructor() {
     this.group.name = "crash-site";
@@ -117,6 +121,29 @@ export class CrashSite {
     this.bubble.visible = inside;
   }
 
+  update(dt: number): void {
+    this.fireTime += dt;
+    for (let i = 0; i < this.smoke.length; i += 1) {
+      const puff = this.smoke[i]!;
+      const rise = (this.fireTime * (0.35 + (i % 3) * 0.08) + i * 0.4) % 4.2;
+      puff.position.y = 1.4 + rise;
+      puff.position.x = 0.3 + Math.sin(this.fireTime * 0.6 + i) * 0.35;
+      const fade = 1 - rise / 4.2;
+      puff.scale.setScalar(0.7 + rise * 0.35);
+      const material = puff.material;
+      if (material instanceof THREE.MeshBasicMaterial) material.opacity = 0.38 * fade;
+    }
+    for (let i = 0; i < this.embers.length; i += 1) {
+      const ember = this.embers[i]!;
+      const rise = (this.fireTime * (0.8 + (i % 4) * 0.15) + i * 0.3) % 2.4;
+      ember.position.y = 0.3 + rise;
+      ember.position.x = Math.sin(this.fireTime * 1.4 + i) * 0.45;
+      const material = ember.material;
+      if (material instanceof THREE.MeshBasicMaterial) material.opacity = 0.85 * (1 - rise / 2.4);
+    }
+    if (this.heat) this.heat.intensity = 1.6 + Math.sin(this.fireTime * 7) * 0.45;
+  }
+
   private buildShip(): void {
     this.ship.position.set(0.2, 0.55, -0.3);
     this.ship.rotation.set(0.18, 0.7, -0.22);
@@ -133,9 +160,16 @@ export class CrashSite {
     const hatch = mesh(new THREE.BoxGeometry(0.08, 0.7, 0.55), dark, 0.15, 0.85, 0.72);
     hatch.name = "hatch";
     this.ship.add(hatch);
-    const glow = new THREE.PointLight(0xff6a4a, 2.2, 14, 1.4);
+    const glow = new THREE.PointLight(0xff6a32, 2.4, 16, 1.3);
     glow.position.set(0.2, 0.9, 0.4);
     this.ship.add(glow);
+    this.heat = glow;
+    const scorched = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0x3a2218, emissive: 0xff4a18, emissiveIntensity: 0.7, roughness: 0.7 }),
+    );
+    scorched.position.set(-0.4, 0.45, 0.2);
+    this.ship.add(scorched);
     this.group.add(this.ship);
   }
 
@@ -188,18 +222,23 @@ export class CrashSite {
   }
 
   private buildEmbers(): void {
-    const ember = new THREE.MeshBasicMaterial({ color: 0xff6a32, transparent: true, opacity: 0.8 });
-    for (let i = 0; i < 10; i += 1) {
-      const bit = new THREE.Mesh(new THREE.SphereGeometry(0.05, 4, 3), ember);
-      bit.position.set((i - 5) * 0.35, 0.4 + (i % 3) * 0.25, (i % 4) * 0.3 - 0.4);
+    for (let i = 0; i < 16; i += 1) {
+      const bit = new THREE.Mesh(
+        new THREE.SphereGeometry(0.045, 4, 3),
+        new THREE.MeshBasicMaterial({ color: 0xff7a32, transparent: true, opacity: 0.85, depthWrite: false }),
+      );
+      bit.position.set((i % 5) * 0.2 - 0.4, 0.4, (i % 3) * 0.2 - 0.2);
       this.group.add(bit);
+      this.embers.push(bit);
     }
-    const smoke = new THREE.Mesh(
-      new THREE.SphereGeometry(1.1, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0x2a2422, transparent: true, opacity: 0.28, depthWrite: false }),
-    );
-    smoke.position.set(0.4, 2.2, 0.2);
-    smoke.scale.set(1.2, 1.8, 1.1);
-    this.group.add(smoke);
+    for (let i = 0; i < 8; i += 1) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 7, 5),
+        new THREE.MeshBasicMaterial({ color: 0x2a2422, transparent: true, opacity: 0.2, depthWrite: false }),
+      );
+      puff.position.set(0.35, 1.6 + i * 0.3, 0.15);
+      this.group.add(puff);
+      this.smoke.push(puff);
+    }
   }
 }

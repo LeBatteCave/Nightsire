@@ -101,28 +101,90 @@ export function waterNormalTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-let shared: {
-  grass: THREE.CanvasTexture;
-  dirt: THREE.CanvasTexture;
-  rock: THREE.CanvasTexture;
-  water: THREE.CanvasTexture;
-  grassNormal: THREE.CanvasTexture;
-} | null = null;
+export interface WorldTextures {
+  grass: THREE.Texture;
+  dirt: THREE.Texture;
+  rock: THREE.Texture;
+  mud: THREE.Texture;
+  water: THREE.Texture;
+  grassNormal: THREE.Texture;
+  dirtNormal: THREE.Texture;
+  rockNormal: THREE.Texture;
+  mudNormal: THREE.Texture;
+}
 
-export function worldTextures() {
+let shared: WorldTextures | null = null;
+
+function prep(texture: THREE.Texture, repeat: number, color: boolean): THREE.Texture {
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.anisotropy = 4;
+  texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  return texture;
+}
+
+function loadMap(url: string, repeat: number, color: boolean): Promise<THREE.Texture> {
+  return new Promise((resolve, reject) => {
+    new THREE.TextureLoader().load(
+      url,
+      (texture) => resolve(prep(texture, repeat, color)),
+      undefined,
+      () => reject(new Error(`Could not load ${url}`)),
+    );
+  });
+}
+
+export function worldTextures(): WorldTextures {
   if (!shared) {
+    const grass = grassTexture();
+    const dirt = dirtTexture();
+    const rock = rockTexture();
     shared = {
-      grass: grassTexture(),
-      dirt: dirtTexture(),
-      rock: rockTexture(),
+      grass,
+      dirt,
+      rock,
+      mud: dirtTexture(),
       water: waterNormalTexture(),
-      grassNormal: grassTexture(),
+      grassNormal: normalFrom(grass),
+      dirtNormal: normalFrom(dirt),
+      rockNormal: normalFrom(rock),
+      mudNormal: normalFrom(dirt),
     };
-    shared.grassNormal = normalFrom(shared.grass);
     shared.grass.repeat.set(18, 18);
     shared.grassNormal.repeat.set(18, 18);
     shared.dirt.repeat.set(18, 18);
     shared.rock.repeat.set(14, 14);
   }
   return shared;
+}
+
+/** Load the CC0 ground maps. Falls back to the procedural maps if a file is missing. */
+export async function loadWorldTextures(): Promise<void> {
+  const fallback = worldTextures();
+  try {
+    const [grass, grassNormal, dirt, dirtNormal, rock, rockNormal, mud, mudNormal] = await Promise.all([
+      loadMap("/textures/grass_diff.jpg", 22, true),
+      loadMap("/textures/grass_nor.jpg", 22, false),
+      loadMap("/textures/dirt_diff.jpg", 18, true),
+      loadMap("/textures/dirt_nor.jpg", 18, false),
+      loadMap("/textures/rock_diff.jpg", 14, true),
+      loadMap("/textures/rock_nor.jpg", 14, false),
+      loadMap("/textures/mud_diff.jpg", 16, true),
+      loadMap("/textures/mud_nor.jpg", 16, false),
+    ]);
+    shared = {
+      ...fallback,
+      grass,
+      grassNormal,
+      dirt,
+      dirtNormal,
+      rock,
+      rockNormal,
+      mud,
+      mudNormal,
+    };
+  } catch {
+    shared = fallback;
+  }
 }

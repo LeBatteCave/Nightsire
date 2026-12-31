@@ -126,8 +126,10 @@ export class CharacterController {
       crouching: this.crouching,
       running: this.running,
       attacking: this.attacking,
+      attackPhase: this.attacking ? 1 - this.attackTimer / 0.38 : 0,
       feeding: this.feeding,
       dodging: this.dodging,
+      struck: this.recentlyStruck,
     });
   }
 

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { isWater, terrainHeight, terrainSlope, WATER_LEVEL } from "../world/Height";
 import type { World } from "../world/World";
-import { createCreatureModel, type CreatureKind } from "./CreatureModels";
+import { animateCreature, createCreatureModel, type CreatureKind } from "./CreatureModels";
 
 export interface PlayerPresence {
   x: number;
@@ -153,7 +153,8 @@ export class Wildlife {
 
     if (this.feedTarget) {
       this.feedTimer -= dt;
-      this.feedTarget.model.rotation.z = Math.sin(this.feedTimer * 10) * 0.04;
+      this.feedTarget.model.rotation.z = Math.sin(this.feedTimer * 14) * 0.12;
+      this.feedTarget.model.rotation.x = 0.35 + Math.sin(this.feedTimer * 9) * 0.08;
       if (this.feedTimer <= 0) {
         fedBlood = this.feedTarget.blood;
         this.feedTarget.state = "fed";
@@ -373,9 +374,15 @@ export class Wildlife {
     const y = this.world.groundHeight(creature.x, creature.z);
     creature.model.position.set(creature.x, y, creature.z);
     creature.model.rotation.y = creature.facing;
-    if (creature.state !== "down" && creature.state !== "fed") {
-      const bob = creature.state === "wander" ? 0.02 : 0.04;
+    if (this.feedTarget !== creature) creature.model.rotation.x = 0;
+    const down = creature.state === "down" || creature.state === "fed";
+    const moving = creature.state === "wander" || creature.state === "flee" || creature.state === "fight";
+    animateCreature(creature.model, performance.now() * 0.001 + creature.id, moving, creature.state === "down");
+    if (!down) {
+      const bob = creature.state === "wander" ? 0.015 : 0.03;
       creature.model.position.y = y + Math.abs(Math.sin(performance.now() * 0.008 + creature.id)) * bob;
+    } else if (creature.state === "down") {
+      creature.model.position.y = y + 0.15;
     }
     void dt;
   }

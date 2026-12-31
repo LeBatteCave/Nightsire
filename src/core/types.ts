@@ -71,6 +71,8 @@ export interface AnimState {
   crouching: boolean;
   running: boolean;
   attacking?: boolean;
+  attackPhase?: number;
   feeding?: boolean;
   dodging?: boolean;
+  struck?: boolean;
 }

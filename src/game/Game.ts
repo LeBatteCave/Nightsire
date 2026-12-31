@@ -540,6 +540,7 @@ export class Game {
     if (result.hit) {
       this.progress.addXp(5);
       this.markBlood();
+      if (this.goreLevel === "full") this.markBlood();
     }
     for (const kind of result.downed) {
       this.progress.addXp(16);

@@ -53,6 +53,9 @@ export class CharacterModel {
   private leftLeg = new THREE.Group();
   private rightLeg = new THREE.Group();
   private time = 0;
+  private strideBlend = 0;
+  private crouchBlend = 0;
+  private hitBlend = 0;
   private reveal = 0;
   private revealWanted = 0;
   private fangs: { mesh: THREE.Mesh; tuckedY: number; shownY: number }[] = [];
@@ -107,7 +110,7 @@ export class CharacterModel {
     const skin = colorById(SKIN_TONES, appearance.skinTone, 0xd5d0d4).color;
     const hair = colorById(HAIR_COLORS, appearance.hairColor, 0x14110f).color;
     const eye = colorById(EYE_COLORS, appearance.eyeColor, 0xff2a3a);
-    const skinMat = std(skin);
+    const skinMat = std(skin, { roughness: 0.48 });
     const darkSkin = std(new THREE.Color(skin).multiplyScalar(0.82).getHex());
     const cloth = std(0x2c242c, { roughness: 0.86 });
     const wrap = std(0x3a1018, { roughness: 0.8 });
@@ -115,12 +118,13 @@ export class CharacterModel {
     const fangMat = std(0xf3efe6, { roughness: 0.35 });
 
     const hipY = 0.92 * scale.height;
-    const hips = mesh(new THREE.BoxGeometry(0.42 * scale.width, 0.22, 0.26), appearance.clothing === "none" ? skinMat : cloth, 0, hipY, 0);
+    const hips = mesh(new THREE.SphereGeometry(0.2 * scale.width, 12, 8), appearance.clothing === "none" ? skinMat : cloth, 0, hipY, 0);
+    hips.scale.set(1.15, 0.72, 0.85);
     this.body.add(hips);
     this.clothBits.push(hips);
 
     const torso = mesh(
-      new THREE.BoxGeometry(0.5 * scale.width, 0.58 * scale.height, 0.28),
+      new THREE.CapsuleGeometry(0.2 * scale.width, 0.34 * scale.height, 4, 10),
       appearance.clothing === "none" ? skinMat : cloth,
       0,
       hipY + 0.4 * scale.height,
@@ -130,10 +134,10 @@ export class CharacterModel {
     this.clothBits.push(torso);
 
     const sash = mesh(
-      new THREE.BoxGeometry(0.52 * scale.width, 0.1, 0.3),
+      new THREE.CylinderGeometry(0.22 * scale.width, 0.23 * scale.width, 0.08, 10),
       appearance.clothing === "none" ? skinMat : wrap,
       0,
-      hipY + 0.18,
+      hipY + 0.16,
       0,
     );
     this.body.add(sash);
@@ -193,13 +197,19 @@ export class CharacterModel {
   update(dt: number, anim: AnimState): void {
     this.time += dt;
     const moving = anim.speed > 0.15 && anim.grounded;
-    const cadence = moving ? Math.max(6.5, anim.speed * (anim.running ? 1.85 : 1.55)) : 0;
-    const stride = moving ? Math.min(0.85, 0.22 + anim.speed * 0.07) : 0;
+    const wantStride = moving ? 1 : 0;
+    this.strideBlend = THREE.MathUtils.damp(this.strideBlend, wantStride, 10, dt);
+    this.crouchBlend = THREE.MathUtils.damp(this.crouchBlend, anim.crouching ? 1 : 0, 10, dt);
+    this.hitBlend = THREE.MathUtils.damp(this.hitBlend, anim.struck ? 1 : 0, anim.struck ? 14 : 6, dt);
+    const run = anim.running ? 1 : 0;
+    const cadence = 6.2 + anim.speed * (0.9 + run * 0.55);
+    const stride = this.strideBlend * Math.min(0.95, 0.28 + anim.speed * 0.08) * (1 - this.crouchBlend * 0.35);
     const swing = Math.sin(this.time * cadence) * stride;
     this.leftLeg.rotation.x = swing;
     this.rightLeg.rotation.x = -swing;
-    this.leftArm.rotation.x = -swing * 0.75;
-    this.rightArm.rotation.x = swing * 0.75;
+    this.leftArm.rotation.x = -swing * (0.7 + run * 0.25);
+    this.rightArm.rotation.x = swing * (0.7 + run * 0.25);
+    this.body.rotation.y = swing * 0.08;
 
     if (!anim.grounded) {
       this.leftArm.rotation.x = -0.7;
@@ -208,34 +218,47 @@ export class CharacterModel {
       this.rightLeg.rotation.x = -0.15;
     }
 
-    const crouch = anim.crouching ? 1 : 0;
-    // Keep the feet on the ground. Crouch compresses the pose upward from the feet
-    // instead of sliding the whole body down through the terrain.
-    const crouchScale = 1 - crouch * 0.28;
-    this.body.scale.y = THREE.MathUtils.lerp(this.body.scale.y, crouchScale, 1 - Math.exp(-dt * 12));
+    const crouchScale = 1 - this.crouchBlend * 0.28;
+    this.body.scale.y = crouchScale;
     this.body.position.y = 0;
-    this.body.rotation.x = THREE.MathUtils.lerp(this.body.rotation.x, crouch * 0.22, 1 - Math.exp(-dt * 10));
-    this.leftLeg.rotation.x += crouch * 0.55;
-    this.rightLeg.rotation.x += crouch * 0.55;
+    this.body.rotation.x = this.crouchBlend * 0.28 + run * this.strideBlend * 0.12;
+    this.leftLeg.rotation.x += this.crouchBlend * 0.55;
+    this.rightLeg.rotation.x += this.crouchBlend * 0.55;
 
     if (anim.attacking) {
-      this.rightArm.rotation.x = -1.15;
-      this.leftArm.rotation.x = -0.35;
+      const phase = anim.attackPhase ?? 0.5;
+      const slash = Math.sin(phase * Math.PI);
+      this.rightArm.rotation.x = -0.2 - slash * 1.55;
+      this.rightArm.rotation.z = -0.4 - slash * 0.7;
+      this.leftArm.rotation.x = -0.45;
+      this.body.rotation.y += slash * 0.35;
+    } else {
+      this.rightArm.rotation.z = THREE.MathUtils.damp(this.rightArm.rotation.z, 0, 12, dt);
     }
     if (anim.feeding) {
-      this.body.rotation.x = 0.62;
-      this.body.position.y = -0.08 + Math.sin(this.time * 9) * 0.02;
-      this.leftArm.rotation.x = -0.9;
-      this.rightArm.rotation.x = -0.9;
+      const bite = Math.sin(this.time * 11);
+      this.body.rotation.x = 0.85;
+      this.body.position.y = -0.16 + bite * 0.03;
+      this.leftArm.rotation.x = -1.15;
+      this.rightArm.rotation.x = -1.05 + bite * 0.12;
+      this.leftLeg.rotation.x = 0.7;
+      this.rightLeg.rotation.x = 0.35;
     }
-    if (anim.dodging) {
+    if (this.hitBlend > 0.02) {
+      this.body.rotation.z = this.hitBlend * 0.28;
+      this.body.rotation.x -= this.hitBlend * 0.18;
+    } else if (anim.dodging) {
       this.body.rotation.z = 0.25;
     } else {
-      this.body.rotation.z = THREE.MathUtils.lerp(this.body.rotation.z, 0, 1 - Math.exp(-dt * 10));
+      this.body.rotation.z = THREE.MathUtils.damp(this.body.rotation.z, 0, 10, dt);
     }
 
-    if (!moving && anim.grounded && crouch === 0 && !anim.feeding) {
-      this.body.position.y = Math.sin(this.time * 1.6) * 0.012;
+    if (!moving && anim.grounded && this.crouchBlend < 0.05 && !anim.feeding) {
+      const breath = Math.sin(this.time * 1.7);
+      this.body.position.y = breath * 0.016;
+      this.body.scale.x = 1 + breath * 0.012;
+    } else {
+      this.body.scale.x = 1;
     }
   }
 
@@ -262,14 +285,14 @@ export class CharacterModel {
     skull.scale.set(faceScale.x, faceScale.y, faceScale.z);
     head.add(skull);
 
-    const jaw = mesh(
-      new THREE.BoxGeometry(0.22 * faceScale.jaw, 0.1, 0.16),
-      skinMat,
-      0,
-      -0.12,
-      0.04,
-    );
+    const jaw = mesh(new THREE.SphereGeometry(0.12 * faceScale.jaw, 10, 8), skinMat, 0, -0.11, 0.05);
+    jaw.scale.set(1.05, 0.7, 0.9);
     head.add(jaw);
+    head.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), skinMat, -0.13, -0.02, 0.12));
+    head.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), skinMat, 0.13, -0.02, 0.12));
+    const lip = mesh(new THREE.SphereGeometry(0.035, 8, 6), darkSkin, 0, -0.07, 0.17);
+    lip.scale.set(1.4, 0.45, 0.6);
+    head.add(lip);
 
     const browY = face === "ancient" ? 0.08 : 0.06;
     const browH = face === "ancient" ? 0.05 : 0.03;
@@ -293,8 +316,12 @@ export class CharacterModel {
       depthWrite: false,
     });
 
+    const white = std(0xe8e0d6, { roughness: 0.35 });
     for (const side of [-1, 1]) {
-      const iris = mesh(new THREE.SphereGeometry(0.042, 8, 6), eyeMat, side * 0.07, 0.03, 0.165);
+      const sclera = mesh(new THREE.SphereGeometry(0.038, 8, 6), white, side * 0.07, 0.03, 0.158);
+      sclera.scale.set(1.15, 0.85, 0.7);
+      head.add(sclera);
+      const iris = mesh(new THREE.SphereGeometry(0.028, 8, 6), eyeMat, side * 0.07, 0.03, 0.178);
       head.add(iris);
       const halo = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 6), eyeGlow);
       halo.position.copy(iris.position);
@@ -371,10 +398,11 @@ export class CharacterModel {
 
     if (style === "shoulder" || style === "long" || style === "wild") {
       const length = style === "long" ? 0.55 : style === "wild" ? 0.38 : 0.32;
-      const fall = mesh(new THREE.BoxGeometry(0.34, length, 0.16), hairMat, 0, -length * 0.35, -0.12);
+      const fall = mesh(new THREE.CapsuleGeometry(0.08, length, 3, 6), hairMat, 0, -length * 0.35, -0.14);
+      fall.scale.set(1.8, 1, 0.7);
       head.add(fall);
-      head.add(mesh(new THREE.BoxGeometry(0.1, length * 0.9, 0.12), hairMat, -0.16, -length * 0.3, 0.02));
-      head.add(mesh(new THREE.BoxGeometry(0.1, length * 0.9, 0.12), hairMat, 0.16, -length * 0.3, 0.02));
+      head.add(mesh(new THREE.CapsuleGeometry(0.035, length * 0.85, 3, 6), hairMat, -0.15, -length * 0.28, 0.01));
+      head.add(mesh(new THREE.CapsuleGeometry(0.035, length * 0.85, 3, 6), hairMat, 0.15, -length * 0.28, 0.01));
     }
 
     if (style === "wild") {
@@ -421,7 +449,8 @@ export class CharacterModel {
       -0.46,
       0,
     );
-    const hand = mesh(new THREE.BoxGeometry(0.08, 0.08, 0.1), skinMat, 0, -0.64, 0.02);
+    const hand = mesh(new THREE.SphereGeometry(0.048, 8, 6), skinMat, 0, -0.64, 0.02);
+    hand.scale.set(0.9, 1.15, 0.7);
     const stain = new THREE.Mesh(
       new THREE.SphereGeometry(0.07, 6, 4),
       new THREE.MeshBasicMaterial({ color: 0x6a1018, transparent: true, opacity: 0, depthWrite: false }),
@@ -456,7 +485,9 @@ export class CharacterModel {
       -0.62,
       0,
     );
-    const foot = mesh(new THREE.BoxGeometry(0.1, 0.07, 0.2), cloth, 0, -0.86, 0.04);
+    const foot = mesh(new THREE.SphereGeometry(0.07, 8, 6), cloth, 0, -0.86, 0.05);
+    foot.scale.set(0.85, 0.55, 1.45);
+    this.clothBits.push(foot);
     this.clothBits.push(thigh);
     leg.add(thigh, shin, foot);
     return leg;
