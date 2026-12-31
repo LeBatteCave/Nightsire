@@ -46,6 +46,14 @@ export interface SaveGame {
     influence: number;
     explored: string[];
   };
+  tribes: {
+    id: string;
+    fear: number;
+    reverence: number;
+    population: number;
+    stage: number;
+    age: number;
+  }[];
 }
 
 export interface AnimState {

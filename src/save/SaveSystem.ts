@@ -1,7 +1,7 @@
 import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -47,6 +47,7 @@ export function loadSave(): SaveGame | null {
       },
       timeOfDay: isFiniteNumber(migrated.timeOfDay) ? migrated.timeOfDay : 0.04,
       progress: sanitizeProgress(migrated.progress),
+      tribes: sanitizeTribes(migrated.tribes),
     };
   } catch {
     return null;
@@ -61,6 +62,7 @@ export function writeSave(save: SaveGame): void {
     character: sanitizeAppearance(save.character),
     timeOfDay: isFiniteNumber(save.timeOfDay) ? save.timeOfDay : 0.04,
     progress: sanitizeProgress(save.progress),
+    tribes: sanitizeTribes(save.tribes),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
 }
@@ -89,12 +91,34 @@ function sanitizeProgress(progress: SaveGame["progress"] | undefined): SaveGame[
   };
 }
 
+function sanitizeTribes(tribes: SaveGame["tribes"] | undefined): SaveGame["tribes"] {
+  if (!Array.isArray(tribes)) return [];
+  return tribes
+    .filter((tribe) => tribe && typeof tribe.id === "string")
+    .map((tribe) => ({
+      id: tribe.id,
+      fear: isFiniteNumber(tribe.fear) ? tribe.fear : 18,
+      reverence: isFiniteNumber(tribe.reverence) ? tribe.reverence : 8,
+      population: isFiniteNumber(tribe.population) ? tribe.population : 6,
+      stage: isFiniteNumber(tribe.stage) ? tribe.stage : 0,
+      age: isFiniteNumber(tribe.age) ? tribe.age : 0,
+    }));
+}
+
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
+  if (parsed.version === 4) {
+    return {
+      ...parsed,
+      version: SAVE_VERSION,
+      tribes: [],
+    };
+  }
   if (parsed.version === 3) {
     return {
       ...parsed,
       version: SAVE_VERSION,
       progress: sanitizeProgress(parsed.progress),
+      tribes: [],
     };
   }
   if (parsed.version === 2) {
@@ -105,6 +129,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       timeOfDay: isFiniteNumber(parsed.timeOfDay) ? parsed.timeOfDay : 0.02,
       player: parsed.player ? { ...parsed.player, blood, hunger: blood } : parsed.player,
       progress: sanitizeProgress(undefined),
+      tribes: [],
     };
   }
   if (parsed.version === 1 || parsed.version === undefined) {
@@ -114,6 +139,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       timeOfDay: 0.02,
       player: parsed.player ? { ...parsed.player, blood: 100, hunger: 100 } : parsed.player,
       progress: sanitizeProgress(undefined),
+      tribes: [],
     };
   }
   return null;

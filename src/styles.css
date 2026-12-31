@@ -357,8 +357,21 @@ input {
 
 .feed-prompt[hidden],
 .damage-cause[hidden],
-.level-notice[hidden] {
+.level-notice[hidden],
+.tribe-panel[hidden] {
   display: none;
+}
+
+.tribe-panel {
+  position: absolute;
+  right: 20px;
+  top: 48px;
+  max-width: 280px;
+  padding: 8px 12px;
+  background: rgba(8, 6, 10, 0.72);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
 }
 
 .hud-level {
