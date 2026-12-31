@@ -17,7 +17,7 @@ import { loadQuality, QUALITY, saveQuality, type QualityLevel } from "../render/
 import { SPAWN, terrainHeight } from "../world/Height";
 import { DAY_LENGTH, SkyCycle, type SkyState } from "../world/SkyCycle";
 import { NEW_GAME_TIME, setSunlightDamageEnabled, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
-import { insideBubble, SHIP_SPAWN } from "../origin/CrashSite";
+import { insideBubble, CRYSTAL_SPAWN } from "../origin/CrystalSite";
 import { OriginIntro } from "../origin/Intro";
 import { Atmosphere } from "../world/Atmosphere";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
@@ -126,7 +126,7 @@ export class Game {
     this.worldScene.add(this.wildlife.group);
     this.worldScene.add(this.tribes.group);
     this.worldScene.add(this.campLife.group);
-    this.worldScene.add(this.world.crash.group);
+    this.worldScene.add(this.world.crystal.group);
     this.worldScene.add(this.gore.group);
     this.worldScene.add(this.atmosphere.group);
     this.gore.level = this.goreLevel;
@@ -249,6 +249,13 @@ export class Game {
         this.checkEra();
       },
       nearestHuman: () => this.tribes.nearestLiving(this.controller?.position.x ?? 0, this.controller?.position.z ?? 0),
+      give: (id: string, amount = 1) => this.campLife.add(id as never, amount),
+      craft: (id: string) => {
+        if (!this.controller) return "";
+        const recipe = this.campLife.recipe(id);
+        if (!recipe) return "Unknown recipe.";
+        return this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
+      },
     };
     (window as unknown as { nightsire: typeof api }).nightsire = api;
   }
@@ -481,7 +488,7 @@ export class Game {
       this.skyState?.isNight ?? true,
       !(this.skyState?.isNight ?? true),
     );
-    this.world.crash.setBubbleVisible(insideBubble(this.controller.position.x, this.controller.position.z));
+    this.world.crystal.setBubbleVisible(insideBubble(this.controller.position.x, this.controller.position.z));
     this.hud.update(
       this.appearance.name,
       this.controller.health,
@@ -679,13 +686,13 @@ export class Game {
   private shelterLabel(): string {
     if (!SUNLIGHT_DAMAGE_ENABLED) {
       if (this.shelter === "cave") return "Cave";
-      if (this.shelter === "ship") return "Ship shelter";
+      if (this.shelter === "crystal") return "Crystal shelter";
       if (this.controller && this.campLife.nearFire(this.controller.position.x, this.controller.position.z)) return "Fire pit";
       return this.skyState?.label ?? "Night";
     }
     if (this.shelter === "sun") return "Direct sun";
     if (this.shelter === "cave") return "Cave shelter";
-    if (this.shelter === "ship") return "Ship shelter";
+    if (this.shelter === "crystal") return "Crystal shelter";
     if (this.shelter === "shade") return "Shade";
     return "Safe";
   }
@@ -814,7 +821,7 @@ export class Game {
     this.hud.setVisible(false);
     this.yearMark.hidden = true;
     this.introOverlay.hidden = false;
-    this.intro = new OriginIntro(this.world.crash, this.worldCamera, this.introActor);
+    this.intro = new OriginIntro(this.world.crystal, this.worldCamera, this.introActor);
     this.world.update(0, 0);
     this.sky.setTime(NEW_GAME_TIME);
   }
@@ -826,6 +833,7 @@ export class Game {
       this.intro.skip();
     }
     this.updateSky(dt, false);
+    if (this.worldScene.fog instanceof THREE.FogExp2) this.worldScene.fog.density = 0.0032;
     this.intro.update(dt, () => this.audio.play("hurt"));
     this.yearMark.hidden = !this.intro.yearShown;
     if (this.intro.done) this.finishIntro();
@@ -840,13 +848,13 @@ export class Game {
     }
     this.intro = null;
     this.introOverlay.hidden = true;
-    this.world.crash.ship.position.y = 0.55;
-    this.world.crash.setHatchOpen(true);
-    this.world.crash.setMistVisible(false);
+    this.world.crystal.setCrystalHeight(1.85);
+    this.world.crystal.setVillageCrushed(true);
+    this.world.crystal.setMistVisible(false);
     if (this.controller) {
-      this.controller.reset(SHIP_SPAWN.x, 0, SHIP_SPAWN.z, Math.atan2(-SHIP_SPAWN.x, -SHIP_SPAWN.z), 100, 100);
+      this.controller.reset(CRYSTAL_SPAWN.x, 0, CRYSTAL_SPAWN.z, Math.atan2(-CRYSTAL_SPAWN.x, -CRYSTAL_SPAWN.z), 100, 100);
     }
-    this.follow.yaw = Math.atan2(SHIP_SPAWN.x, SHIP_SPAWN.z);
+    this.follow.yaw = Math.atan2(CRYSTAL_SPAWN.x, CRYSTAL_SPAWN.z);
     this.follow.pitch = 0.28;
     if (this.controller) this.follow.snap(this.controller.position, this.controller.lookHeight());
     this.enterPlay();
@@ -862,7 +870,7 @@ export class Game {
     this.tribes.reset(undefined, this.ages.current(), this.ages.index());
     this.campLife.reset(this.tribes.camps());
     this.vampireHold = 0;
-    this.spawnPlayer(SHIP_SPAWN.x, 0, SHIP_SPAWN.z, Math.atan2(-SHIP_SPAWN.x, -SHIP_SPAWN.z), 100, 100);
+    this.spawnPlayer(CRYSTAL_SPAWN.x, 0, CRYSTAL_SPAWN.z, Math.atan2(-CRYSTAL_SPAWN.x, -CRYSTAL_SPAWN.z), 100, 100);
     this.startIntro();
   }
 

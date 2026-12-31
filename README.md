@@ -2,7 +2,7 @@
 
 Nightsire is a stylized 3D browser game. You play the first vampire, near the beginning of time, before humans have fully become human.
 
-This build includes an 18+ warning, the title screen, character creator, the Year 0 origin, a prehistoric open world, vampire survival, tribes, and the ages. The first vampire looks human until feeding or combat. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now. The day and night cycle still runs. In the story the sun is deadly; the crashed ship keeps a safe space around it.
+This build includes an 18+ warning, the title screen, character creator, the Year 0 origin, a prehistoric open world, vampire survival, tribes, and the ages. The first vampire looks human until feeding or combat. Blood hunger drains over time, faster when running or fighting. Sunlight damage is turned off for now. The day and night cycle still runs. In the story the sun is deadly; the crimson crystal keeps a safe space around it.
 
 The game is for adults. It includes blood, gore, violence, and non-sexual nudity. The warning is remembered in this browser. Pause has Blood & gore (Full or Reduced, default Full) and Nudity (On or Off, default On). Children in the camps always wear a hide wrap.
 
@@ -56,7 +56,7 @@ Phone and touch controls are planned later. Input is kept in its own module so t
 
 The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full day lasts about four minutes. New games start at night. Sunlight does not drain health in this build.
 
-A new game begins in Year 0. After the character creator, a short scene shows a small ship crash into a village at the center of the map. A red mist leaves the craft, and when the character makes a sound the mist enters them. The scene can be skipped. Play then starts beside the ship, in the burnt village. The ship stays at the center of the map, on dry ground, with walkable paths out to the rest of the land. A bubble of 10.4 m surrounds it. From outside the bubble looks like nothing. Only you can enter. Beasts and tribe members stay outside. Inside, you are safe from the sun, and a faint edge shows where that safety ends. Older saves keep the place where you saved.
+A new game begins in Year 0. After the character creator, a short scene shows a crimson crystal fall from the sky and crush a village at the center of the map. Everyone there dies except the player character. A red mist leaves the crystal, drifts among animals and plants, and when the character makes a sound the mist enters them. The scene can be skipped. Play then starts beside the crystal, in the destroyed village. The crystal stays at the center of the map, on dry ground, with walkable paths out to the rest of the land. A bubble of 13.9 m surrounds it. From outside the bubble looks like nothing. Only you can enter. Beasts and tribe members stay outside. Inside, you are safe from the sun, and a faint edge shows where that safety ends. Building is allowed only inside that bubble, except the sleeping fur, which can be placed anywhere. Older saves keep the place where you saved.
 
 You look like an ordinary human. Fangs stay tucked away and the eyes do not glow until you feed, claw, take a hit, or a hostile creature or tribe member is fighting you. The eyes fade into the glow you chose, and the fangs extend. About 2.5 seconds after feeding or combat ends, the fangs retract and the glow fades. The character creator still lets you choose fang style and eye glow color, and a toggle previews that feeding look. Saves keep the fang style and eye glow you chose.
 
@@ -68,7 +68,7 @@ Time moves through ages: the Dawn era, the Stone tools era, the Fire and tribes 
 
 ## Save
 
-Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, the tribes, and the current age. Older saves are upgraded automatically. They keep the saved position, and they drop removed powers, Influence, and fledglings. The ship and its bubble are part of the world, so a continued game still finds them.
+Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, the tribes, and the current age. Older saves are upgraded automatically. They keep the saved position, and they drop removed powers, Influence, and fledglings. The crystal and its bubble are part of the world, so a continued game still finds them.
 
 The pause menu also has Graphics (Low, Medium, or High), Blood & gore, and Nudity. If no graphics choice is saved, a smaller computer starts on Low and otherwise on Medium. These choices are remembered in this browser.
 
@@ -83,7 +83,7 @@ The pause menu also has Graphics (Low, Medium, or High), Blood & gore, and Nudit
 - `src/progress` — experience and levels, with an empty power registry
 - `src/tribes` — proto-human camps, routines, and attitudes
 - `src/ages` — era data, day count, deeds, and age changes
-- `src/origin` — the crashed ship, the Year 0 scene, and the bubble
+- `src/origin` — the crimson crystal, the Year 0 scene, and the bubble
 - `src/save` — versioned browser save
 - `src/ui` — title, creator, pause, HUD
 - `ROADMAP.md` — the eight planned steps

@@ -9,7 +9,7 @@ import {
   WATER_LEVEL,
   WORLD_HALF,
 } from "./Height";
-import { CRASH } from "../origin/CrashSite";
+import { CRYSTAL } from "../origin/CrystalSite";
 import { fbm } from "./noise";
 import { worldTextures } from "./Textures";
 import { getModel } from "../assets/Models";
@@ -189,7 +189,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
     const seed = chunk.cx * 92821 + chunk.cz * 68917 + i * 17;
     const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 4);
     const z = originZ + (seeded(seed + 3) - 0.5) * (CHUNK_SIZE - 4);
-    if (Math.hypot(x - CRASH.x, z - CRASH.z) < 18) continue;
+    if (Math.hypot(x - CRYSTAL.x, z - CRYSTAL.z) < 18) continue;
     if (isWater(x, z) || terrainSlope(x, z) > 0.7) continue;
     if (moisture(x, z) < 0.46) continue;
     if (CAVES.some((cave) => Math.hypot(cave.x - x, cave.z - z) < 16)) continue;
@@ -238,7 +238,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
     const seed = chunk.cx * 19211 + chunk.cz * 7717 + i * 29;
     const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 3);
     const z = originZ + (seeded(seed + 2) - 0.5) * (CHUNK_SIZE - 3);
-    if (isWater(x, z) || Math.hypot(x - CRASH.x, z - CRASH.z) < 18) continue;
+    if (isWater(x, z) || Math.hypot(x - CRYSTAL.x, z - CRYSTAL.z) < 18) continue;
     const y = terrainHeight(x, z);
     const scale = 0.7 + seeded(seed + 4) * 1.2;
     dummy.position.set(x, y + 0.25, z);
@@ -283,7 +283,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
       const seed = chunk.cx * 4243 + chunk.cz * 9173 + i * 19;
       const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 2);
       const z = originZ + (seeded(seed + 4) - 0.5) * (CHUNK_SIZE - 2);
-      if (isWater(x, z) || terrainSlope(x, z) > 0.65 || Math.hypot(x - CRASH.x, z - CRASH.z) < 16) continue;
+      if (isWater(x, z) || terrainSlope(x, z) > 0.65 || Math.hypot(x - CRYSTAL.x, z - CRYSTAL.z) < 16) continue;
       dummyGrass.position.set(x, terrainHeight(x, z), z);
       dummyGrass.rotation.y = seeded(seed + 2) * 6;
       dummyGrass.scale.setScalar(0.7 + seeded(seed + 6) * 0.8);
@@ -306,7 +306,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
       const seed = chunk.cx * 3331 + chunk.cz * 9151 + i * 13;
       const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 2);
       const z = originZ + (seeded(seed + 1) - 0.5) * (CHUNK_SIZE - 2);
-      if (isWater(x, z) || fbm(x * 0.04, z * 0.04) < 0.45 || Math.hypot(x - CRASH.x, z - CRASH.z) < 16) continue;
+      if (isWater(x, z) || fbm(x * 0.04, z * 0.04) < 0.45 || Math.hypot(x - CRYSTAL.x, z - CRYSTAL.z) < 16) continue;
       dummy.position.set(x, terrainHeight(x, z) + 0.3, z);
       dummy.scale.set(1, 0.7, 1);
       dummy.rotation.set(0, 0, 0);
@@ -340,7 +340,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
       const seed = chunk.cx * 6113 + chunk.cz * 2741 + i * 23;
       const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 2);
       const z = originZ + (seeded(seed + 5) - 0.5) * (CHUNK_SIZE - 2);
-      if (isWater(x, z) || Math.hypot(x - CRASH.x, z - CRASH.z) < 14) continue;
+      if (isWater(x, z) || Math.hypot(x - CRYSTAL.x, z - CRYSTAL.z) < 14) continue;
       dummy.position.set(x, terrainHeight(x, z) + 0.05, z);
       dummy.scale.setScalar(0.6 + seeded(seed + 2) * 0.9);
       dummy.rotation.set(seeded(seed + 3), seeded(seed + 4) * 4, 0);

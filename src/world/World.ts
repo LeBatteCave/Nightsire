@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { CrashSite, pushOutOfBubble } from "../origin/CrashSite";
+import { CrystalSite, pushOutOfBubble } from "../origin/CrystalSite";
 import { caveFloor, resolveCaveCollision } from "./Caves";
 import { ChunkWorld, type Collider } from "./Chunks";
 import { isWater, terrainHeight, WORLD_HALF } from "./Height";
 
 export class World {
   readonly chunks = new ChunkWorld();
-  readonly crash = new CrashSite();
+  readonly crystal = new CrystalSite();
 
   update(x: number, z: number): void {
     this.chunks.update(x, z);
@@ -14,7 +14,7 @@ export class World {
 
   tick(dt: number): void {
     this.chunks.tick(dt);
-    this.crash.update(dt);
+    this.crystal.update(dt);
   }
 
   setGrassCount(count: number): void {
@@ -44,10 +44,10 @@ export class World {
   resolveMove(x: number, z: number, radius: number): { x: number; z: number } {
     let nx = x;
     let nz = z;
-    const shipDist = Math.hypot(nx, nz);
-    const shipMin = 2.5 + radius;
-    if (shipDist > 0.0001 && shipDist < shipMin) {
-      const push = (shipMin - shipDist) / shipDist;
+    const crystalDist = Math.hypot(nx, nz);
+    const crystalMin = 2.1 + radius;
+    if (crystalDist > 0.0001 && crystalDist < crystalMin) {
+      const push = (crystalMin - crystalDist) / crystalDist;
       nx += nx * push;
       nz += nz * push;
     }
@@ -71,7 +71,7 @@ export class World {
     return { x: nx, z: nz };
   }
 
-  /** Creatures and tribe members cannot enter the ship's bubble. */
+  /** Creatures and tribe members cannot enter the crystal bubble. */
   blockOutsiders(x: number, z: number, radius: number): { x: number; z: number } {
     return pushOutOfBubble(x, z, radius);
   }
