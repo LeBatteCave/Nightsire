@@ -333,6 +333,31 @@ input {
   color: #f0a0a6;
 }
 
+.feed-prompt,
+.damage-cause {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  background: rgba(8, 6, 10, 0.72);
+  border: 1px solid var(--line);
+  letter-spacing: 0.06em;
+}
+
+.feed-prompt {
+  bottom: 78px;
+}
+
+.damage-cause {
+  top: 72px;
+  color: #f0a0a6;
+}
+
+.feed-prompt[hidden],
+.damage-cause[hidden] {
+  display: none;
+}
+
 .burn-overlay {
   position: absolute;
   inset: 0;

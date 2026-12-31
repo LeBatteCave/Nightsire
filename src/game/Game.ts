@@ -19,6 +19,9 @@ import { SkyCycle, type SkyState } from "../world/SkyCycle";
 import { NEW_GAME_TIME, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
 import { World } from "../world/World";
+import { Wildlife } from "../creatures/Wildlife";
+import { AudioCues } from "../survival/AudioCues";
+import { hungerLabel } from "../survival/Hunger";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -56,6 +59,10 @@ export class Game {
   private worldFX: PostFX;
   private creatorFX: PostFX;
   private fxTime = 0;
+  private readonly wildlife = new Wildlife(this.world);
+  private readonly audio = new AudioCues();
+  private feedPrompt = "";
+  private causeTimer = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -84,6 +91,8 @@ export class Game {
     this.creatorFX = new PostFX(this.renderer, this.creatorScene, this.creatorCamera);
     this.world.update(SPAWN.x, SPAWN.z);
     this.worldScene.add(this.world.chunks.group);
+    this.worldScene.add(this.wildlife.group);
+    this.wildlife.setVisible(false);
     this.sky = new SkyCycle(this.worldScene, this.sunLight, this.hemiLight);
 
     this.previewModel = new CharacterModel(this.appearance);
@@ -126,7 +135,9 @@ export class Game {
       setTime: (time: number) => this.sky.setTime(time),
       teleport: (x: number, z: number) => {
         if (!this.controller) return;
-        this.controller.reset(x, 0, z, this.controller.facing, this.controller.health, this.controller.blood);
+        const health = this.controller.health;
+        const blood = this.controller.blood;
+        this.controller.reset(x, 0, z, this.controller.facing, health, blood);
         this.world.update(x, z);
       },
       state: () => ({
@@ -142,7 +153,13 @@ export class Game {
         y: this.controller?.position.y ?? 0,
         crouching: this.controller?.crouching ?? false,
         bodyY: this.playerModel ? this.playerModel.root.position.y : 0,
+        blood: this.controller?.blood ?? 0,
+        creatures: this.wildlife.summary(),
+        feeding: this.controller?.feeding ?? false,
       }),
+      setBlood: (blood: number) => {
+        if (this.controller) this.controller.blood = blood;
+      },
     };
     (window as unknown as { nightsire: typeof api }).nightsire = api;
   }
@@ -320,6 +337,7 @@ export class Game {
     this.controller.update(dt, state, this.follow.yaw, jump);
     this.updateSky(dt, true);
     this.applySunlight(dt);
+    this.updateSurvival(dt, state);
     this.follow.update(this.controller.position, this.controller.lookHeight(), dt);
     if (this.playerLight) {
       this.playerLight.position.set(
@@ -337,7 +355,55 @@ export class Game {
       this.shelterLabel(),
       SUNLIGHT_DAMAGE_ENABLED && this.controller.burning,
       this.usingGamepad,
+      hungerLabel(this.controller.blood),
+      this.feedPrompt,
+      this.causeTimer > 0 ? this.controller.damageCause : "",
     );
+  }
+
+  private updateSurvival(dt: number, state: ActionState): void {
+    if (!this.controller) return;
+    this.controller.applyHunger(dt);
+    const result = this.wildlife.update(
+      dt,
+      {
+        x: this.controller.position.x,
+        y: this.controller.position.y,
+        z: this.controller.position.z,
+        facing: this.controller.facing,
+        crouching: this.controller.crouching,
+        running: this.controller.running,
+        speed: this.controller.speed,
+        dodging: this.controller.dodging,
+      },
+      state.attack,
+      state.feed,
+    );
+    this.controller.feeding = result.feeding;
+    this.feedPrompt = result.feedPrompt ?? "";
+    if (result.playerDamage > 0) {
+      this.controller.takeDamage(result.playerDamage, "Wounded");
+      this.audio.play("hurt");
+    }
+    if (result.fedBlood > 0) {
+      this.controller.feed(result.fedBlood);
+      this.audio.play("feed");
+    } else if (result.cue === "hit") this.audio.play("hit");
+    else if (result.cue === "attack") this.audio.play("attack");
+    else if (result.cue === "feed") this.audio.play("feed");
+    if (state.attack) this.audio.play("attack");
+    if (state.dodge) this.audio.play("dodge");
+    if (this.controller.damageCause) this.causeTimer = 2.2;
+    this.causeTimer = Math.max(0, this.causeTimer - dt);
+    if (this.controller.health <= 0) this.revive();
+  }
+
+  private revive(): void {
+    if (!this.controller) return;
+    this.controller.reset(SPAWN.x, 0, SPAWN.z, 0, 45, 35);
+    this.controller.damageCause = "You fell. The night returns you.";
+    this.causeTimer = 3;
+    this.world.update(SPAWN.x, SPAWN.z);
   }
 
   private mergePad(state: ActionState, pad: PadFrame): ActionState {
@@ -352,6 +418,7 @@ export class Game {
       crouch: state.crouch || pad.crouch,
       attack: state.attack || pad.attackPressed,
       feed: state.feed || pad.feedPressed,
+      dodge: state.dodge || pad.dodgePressed,
       usingGamepad: pad.using,
     };
   }
@@ -393,7 +460,11 @@ export class Game {
       this.skyState.sunElevation,
       this.world.treesNear(this.controller.position.x, this.controller.position.z),
     );
-    const exposed = SUNLIGHT_DAMAGE_ENABLED && this.shelter === "sun";
+    if (!SUNLIGHT_DAMAGE_ENABLED) {
+      this.controller.burning = false;
+      return;
+    }
+    const exposed = this.shelter === "sun";
     this.controller.applySun(dt, exposed);
   }
 
@@ -429,6 +500,7 @@ export class Game {
     this.sunLight.castShadow = settings.shadows;
     this.sunLight.shadow.mapSize.set(settings.shadowSize, settings.shadowSize);
     this.world.setGrassCount(settings.grass);
+    this.wildlife.setShadows(settings.shadows);
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.worldFX.configure(settings, width, height);
@@ -442,6 +514,7 @@ export class Game {
     this.input.exitPointerLock();
     this.menuNav.reset(this.title.root);
     if (this.playerModel) this.playerModel.root.visible = false;
+    this.wildlife.setVisible(false);
     this.title.setVisible(true, loadSave() !== null);
     this.creator.setVisible(false);
     this.pause.setVisible(false);
@@ -468,6 +541,7 @@ export class Game {
   private beginNewGame(appearance: CharacterAppearance): void {
     this.appearance = cloneAppearance(appearance);
     this.sky.setTime(NEW_GAME_TIME);
+    this.wildlife.reset();
     this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
     this.follow.yaw = Math.PI;
     this.follow.pitch = 0.28;
@@ -481,13 +555,14 @@ export class Game {
     if (!save) return;
     this.appearance = cloneAppearance(save.character);
     this.sky.setTime(save.timeOfDay);
+    this.wildlife.reset();
     this.spawnPlayer(
       save.player.x,
       save.player.y,
       save.player.z,
       save.player.facing,
       save.player.health,
-      save.player.blood,
+      save.player.hunger,
     );
     this.follow.yaw = save.camera.yaw;
     this.follow.pitch = save.camera.pitch;
@@ -518,6 +593,8 @@ export class Game {
     this.input.setLookEnabled(true);
     this.menuNav.clear();
     if (this.playerModel) this.playerModel.root.visible = true;
+    this.wildlife.setVisible(true);
+    this.audio.unlock();
     this.title.setVisible(false, false);
     this.creator.setVisible(false);
     this.pause.setVisible(false);
@@ -538,6 +615,7 @@ export class Game {
   private resume(): void {
     if (this.mode !== "paused") return;
     this.mode = "playing";
+    this.input.setLookEnabled(true);
     this.pause.setVisible(false);
     this.hud.setVisible(true);
     this.input.requestPointerLock();
@@ -561,6 +639,7 @@ export class Game {
         facing: this.controller.facing,
         health: this.controller.health,
         blood: this.controller.blood,
+        hunger: this.controller.blood,
       },
       camera: {
         yaw: this.follow.yaw,

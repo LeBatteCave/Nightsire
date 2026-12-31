@@ -8,7 +8,8 @@ export type ActionName =
   | "crouch"
   | "pause"
   | "attack"
-  | "feed";
+  | "feed"
+  | "dodge";
 
 export interface ActionState {
   forward: boolean;
@@ -21,6 +22,7 @@ export interface ActionState {
   pause: boolean;
   attack: boolean;
   feed: boolean;
+  dodge: boolean;
   lookX: number;
   lookY: number;
   turnLeft: boolean;
@@ -53,6 +55,7 @@ const EMPTY: ActionState = {
   pause: false,
   attack: false,
   feed: false,
+  dodge: false,
   lookX: 0,
   lookY: 0,
   turnLeft: false,
@@ -80,6 +83,9 @@ export class KeyboardMouseInput implements InputSource {
   private lookY = 0;
   private pauseQueued = false;
   private jumpQueued = false;
+  private attackQueued = false;
+  private feedQueued = false;
+  private dodgeQueued = false;
   private locked = false;
   private dragging = false;
   private freeLook = false;
@@ -95,6 +101,12 @@ export class KeyboardMouseInput implements InputSource {
     if (event.code === "Escape") this.pauseQueued = true;
     if (event.code === "Space") {
       this.jumpQueued = true;
+      event.preventDefault();
+    }
+    if (event.code === "KeyF") this.attackQueued = true;
+    if (event.code === "KeyR") this.feedQueued = true;
+    if (event.code === "KeyX" || event.code === "AltLeft" || event.code === "AltRight") {
+      this.dodgeQueued = true;
       event.preventDefault();
     }
     if (
@@ -218,8 +230,9 @@ export class KeyboardMouseInput implements InputSource {
       jump: this.keys.has("Space"),
       crouch: this.keys.has("ControlLeft") || this.keys.has("ControlRight") || this.keys.has("KeyC"),
       pause: this.pauseQueued,
-      attack: this.keys.has("KeyF"),
-      feed: this.keys.has("KeyR"),
+      attack: this.attackQueued,
+      feed: this.feedQueued,
+      dodge: this.dodgeQueued,
       lookX: this.lookX,
       lookY: this.lookY,
       turnLeft,
@@ -231,6 +244,9 @@ export class KeyboardMouseInput implements InputSource {
     };
     this.lookX = 0;
     this.lookY = 0;
+    this.attackQueued = false;
+    this.feedQueued = false;
+    this.dodgeQueued = false;
     return state;
   }
 

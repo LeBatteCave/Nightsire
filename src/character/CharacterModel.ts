@@ -145,7 +145,22 @@ export class CharacterModel {
     this.leftLeg.rotation.x += crouch * 0.55;
     this.rightLeg.rotation.x += crouch * 0.55;
 
-    if (!moving && anim.grounded && crouch === 0) {
+    if (anim.attacking) {
+      this.rightArm.rotation.x = -1.15;
+      this.leftArm.rotation.x = -0.35;
+    }
+    if (anim.feeding) {
+      this.body.rotation.x = 0.45;
+      this.leftArm.rotation.x = -0.9;
+      this.rightArm.rotation.x = -0.9;
+    }
+    if (anim.dodging) {
+      this.body.rotation.z = 0.25;
+    } else {
+      this.body.rotation.z = THREE.MathUtils.lerp(this.body.rotation.z, 0, 1 - Math.exp(-dt * 10));
+    }
+
+    if (!moving && anim.grounded && crouch === 0 && !anim.feeding) {
       this.body.position.y = Math.sin(this.time * 1.6) * 0.012;
     }
   }

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { ActionState } from "../input/Input";
+import { bloodDrain, moveScale, starveDamage } from "../survival/Hunger";
 import type { World } from "../world/World";
 import type { CharacterModel } from "./CharacterModel";
 
@@ -19,7 +20,14 @@ export class CharacterController {
   running = false;
   speed = 0;
   burning = false;
+  dodging = false;
+  feeding = false;
+  attacking = false;
+  damageCause = "";
   private velocityY = 0;
+  private dodgeTimer = 0;
+  private attackTimer = 0;
+  private hurtTimer = 0;
   private readonly radius = 0.38;
 
   constructor(
@@ -37,13 +45,36 @@ export class CharacterController {
     this.blood = blood;
     this.velocityY = 0;
     this.burning = false;
+    this.dodging = false;
+    this.feeding = false;
+    this.attacking = false;
+    this.damageCause = "";
+    this.dodgeTimer = 0;
+    this.attackTimer = 0;
+    this.hurtTimer = 0;
     this.snapToGround();
     this.syncModel();
   }
 
   update(dt: number, input: ActionState, cameraYaw: number, jumpPressed: boolean): void {
-    this.crouching = input.crouch && this.grounded;
-    this.running = input.run && !this.crouching;
+    this.crouching = input.crouch && this.grounded && !this.feeding;
+    this.running = input.run && !this.crouching && !this.feeding;
+    this.attackTimer = Math.max(0, this.attackTimer - dt);
+    this.hurtTimer = Math.max(0, this.hurtTimer - dt);
+    this.attacking = this.attackTimer > 0;
+    if (input.attack && this.attackTimer <= 0 && !this.feeding) {
+      this.attackTimer = 0.38;
+      this.attacking = true;
+    }
+    if (input.dodge && this.dodgeTimer <= 0 && this.grounded && !this.feeding) {
+      this.dodgeTimer = 0.28;
+      this.dodging = true;
+      const burst = 9.5;
+      this.position.x += Math.sin(this.facing) * burst * 0.08;
+      this.position.z += Math.cos(this.facing) * burst * 0.08;
+    }
+    this.dodgeTimer = Math.max(0, this.dodgeTimer - dt);
+    this.dodging = this.dodgeTimer > 0;
 
     const wishX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const wishZ = (input.back ? 1 : 0) - (input.forward ? 1 : 0);
@@ -56,7 +87,8 @@ export class CharacterController {
     const worldZ = -wish.x * sin + wish.z * cos;
 
     const waterSlow = this.world.inWater(this.position.x, this.position.z) ? 0.62 : 1;
-    const moveSpeed = (this.crouching ? CROUCH_SPEED : this.running ? RUN_SPEED : WALK_SPEED) * waterSlow;
+    const moveSpeed =
+      (this.crouching ? CROUCH_SPEED : this.running ? RUN_SPEED : WALK_SPEED) * waterSlow * moveScale(this.blood) * (this.feeding ? 0 : 1);
     this.speed = wish.lengthSq() > 0 ? moveSpeed : 0;
 
     if (this.speed > 0) {
@@ -91,13 +123,46 @@ export class CharacterController {
       grounded: this.grounded,
       crouching: this.crouching,
       running: this.running,
+      attacking: this.attacking,
+      feeding: this.feeding,
+      dodging: this.dodging,
     });
+  }
+
+  applyHunger(dt: number): void {
+    this.blood = Math.max(
+      0,
+      this.blood -
+        bloodDrain(dt, {
+          running: this.running && this.speed > 0,
+          moving: this.speed > 0.1,
+          crouching: this.crouching,
+          attacking: this.attacking,
+          dodging: this.dodging,
+        }),
+    );
+    const starve = starveDamage(dt, this.blood);
+    if (starve > 0) this.takeDamage(starve, "Starving");
+    else if (this.hurtTimer <= 0 && this.blood > 30) {
+      this.health = Math.min(100, this.health + 1.2 * dt);
+    }
+  }
+
+  feed(amount: number): void {
+    this.blood = Math.min(100, this.blood + amount);
+    this.health = Math.min(100, this.health + amount * 0.15);
+  }
+
+  takeDamage(amount: number, cause: string): void {
+    if (this.dodging || amount <= 0) return;
+    this.health = Math.max(0, this.health - amount);
+    this.damageCause = cause;
+    this.hurtTimer = 2.4;
   }
 
   applySun(dt: number, exposed: boolean): void {
     this.burning = exposed;
-    if (exposed) this.health = Math.max(0, this.health - 11 * dt);
-    else this.health = Math.min(100, this.health + 3.5 * dt);
+    if (exposed) this.takeDamage(11 * dt, "Sunlight");
   }
 
   lookHeight(): number {

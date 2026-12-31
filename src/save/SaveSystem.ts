@@ -1,7 +1,7 @@
-import type { SaveGame } from "../core/types";
+import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -38,7 +38,8 @@ export function loadSave(): SaveGame | null {
         z: migrated.player.z,
         facing: isFiniteNumber(migrated.player.facing) ? migrated.player.facing : 0,
         health: isFiniteNumber(migrated.player.health) ? migrated.player.health : 100,
-        blood: isFiniteNumber(migrated.player.blood) ? migrated.player.blood : 100,
+        blood: hungerValue(migrated.player),
+        hunger: hungerValue(migrated.player),
       },
       camera: {
         yaw: isFiniteNumber(migrated.camera?.yaw) ? migrated.camera!.yaw : 0,
@@ -67,12 +68,28 @@ export function clearSave(): void {
   localStorage.removeItem(LEGACY_SAVE_KEY);
 }
 
+function hungerValue(player: Partial<PlayerSave> | undefined): number {
+  if (isFiniteNumber(player?.hunger)) return player.hunger;
+  if (isFiniteNumber(player?.blood)) return player.blood;
+  return 100;
+}
+
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
+  if (parsed.version === 2) {
+    const blood = hungerValue(parsed.player);
+    return {
+      ...parsed,
+      version: SAVE_VERSION,
+      timeOfDay: isFiniteNumber(parsed.timeOfDay) ? parsed.timeOfDay : 0.02,
+      player: parsed.player ? { ...parsed.player, blood, hunger: blood } : parsed.player,
+    };
+  }
   if (parsed.version === 1 || parsed.version === undefined) {
     return {
       ...parsed,
       version: SAVE_VERSION,
-      timeOfDay: 0.04,
+      timeOfDay: 0.02,
+      player: parsed.player ? { ...parsed.player, blood: 100, hunger: 100 } : parsed.player,
     };
   }
   return null;
