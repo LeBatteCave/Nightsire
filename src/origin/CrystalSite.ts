@@ -46,6 +46,7 @@ export class CrystalSite {
   private readonly huts: THREE.Mesh[] = [];
   private readonly villagers: THREE.Group[] = [];
   private glow: THREE.PointLight | null = null;
+  private fill: THREE.PointLight | null = null;
   private pulse = 0;
   private crushed = true;
 
@@ -104,7 +105,11 @@ export class CrystalSite {
       hut.scale.y = crushed ? 0.42 : 1;
       hut.position.y = crushed ? 0.42 : 0.9;
       const fire = hut.userData.fire as THREE.PointLight | undefined;
-      if (fire) fire.intensity = crushed ? 0.12 : 1.15;
+      if (fire) fire.intensity = crushed ? 0.22 : 1.15;
+      const material = hut.material;
+      if (material instanceof THREE.MeshStandardMaterial) {
+        material.emissiveIntensity = crushed ? 0.28 : 0.12;
+      }
     }
     for (const villager of this.villagers) {
       villager.rotation.z = crushed ? Math.PI / 2 : 0;
@@ -139,7 +144,8 @@ export class CrystalSite {
 
   update(dt: number): void {
     this.pulse += dt;
-    if (this.glow) this.glow.intensity = 1.05 + Math.sin(this.pulse * 1.6) * 0.16;
+    if (this.glow) this.glow.intensity = 1.55 + Math.sin(this.pulse * 1.6) * 0.18;
+    if (this.fill) this.fill.intensity = 0.72 + Math.sin(this.pulse * 1.2) * 0.08;
     if (!this.crushed) {
       for (let i = 0; i < this.villagers.length; i += 1) {
         const villager = this.villagers[i]!;
@@ -173,17 +179,21 @@ export class CrystalSite {
     root.rotation.x = Math.PI;
     const inner = mesh(new THREE.CylinderGeometry(0.32, 0.48, 3.05, 5), core, 0, 0.3, 0);
     this.crystal.add(shaft, tip, root, inner);
-    const glow = new THREE.PointLight(0x6a1018, 1.15, 16, 1.8);
-    glow.position.set(0, 0.7, 0);
+    const glow = new THREE.PointLight(0x7a1822, 1.55, 22, 1.45);
+    glow.position.set(0, 1.1, 0);
     this.crystal.add(glow);
     this.glow = glow;
+    const fill = new THREE.PointLight(0x5a1018, 0.72, 28, 1.7);
+    fill.position.set(0, 2.4, 0);
+    this.group.add(fill);
+    this.fill = fill;
     this.group.add(this.crystal);
   }
 
   private buildVillage(): void {
-    const hide = mat(0x7a5a40, { roughness: 0.92, metalness: 0.02 });
-    const burnt = mat(0x2a211c, { roughness: 0.96, metalness: 0.02 });
-    const ash = mat(0x3a3028, { roughness: 0.95, metalness: 0 });
+    const hide = mat(0x8a6248, { roughness: 0.9, metalness: 0.02, emissive: 0x3a1014, emissiveIntensity: 0.18 });
+    const burnt = mat(0x4a3028, { roughness: 0.94, metalness: 0.02, emissive: 0x2a0c10, emissiveIntensity: 0.12 });
+    const ash = mat(0x5a4034, { roughness: 0.93, metalness: 0, emissive: 0x2a1012, emissiveIntensity: 0.1 });
     const spots: [number, number][] = [
       [-9.5, 4.2],
       [-7.2, -8.4],
