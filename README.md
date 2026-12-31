@@ -37,12 +37,17 @@ The built files are in `dist/` and can be hosted as a static site.
 | Claw attack | F |
 | Feed | R, when close to prey |
 | Dodge | X or Alt |
+| Powers | Tab or P |
+| Night eyes | N, after learning Night vision |
+| Senses | V, after learning Senses |
+| Carry and throw | G, after learning Carry and throw |
+| Burst dash | B, after learning Burst dash |
 | Pause | Esc |
 | Turn the character in the creator | Drag on the preview |
 
 Mouse look does not depend on mouse capture. Dragging always turns the camera.
 
-A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, and Start / Options pauses. Menus and the character creator can be used with the controller.
+A controller also works: left stick moves, right stick looks, A / Cross jumps, B / Circle crouches, L3 or R2 runs, Square / X attacks, Triangle / Y feeds, L1 dodges, R1 dashes, R3 carries, D-pad up toggles night eyes, D-pad down toggles senses, Select / Share opens powers, and Start / Options pauses. Menus, powers, and the character creator can be used with the controller.
 
 Phone and touch controls are planned later. Input is kept in its own module so that can be added without rewriting movement.
 
@@ -52,9 +57,11 @@ The land is larger than the first test map: hills, valleys, cliffs, forests, riv
 
 Blood is hunger. It drains slowly while you stand, and faster while you run, claw, or dodge. When blood is low you move slower. At zero, health starts to fall. Crouch to sneak closer. Deer, boar, and proto-humans can be fed on if they have not noticed you. Wolves and cave bears fight back, and must be brought down first. A camp of proto-humans sits southeast of the start.
 
+Feeding, hunting, fighting, and exploring new ground earn experience. A level-up gives a power point. Open Powers to learn Strength, Speed, Night vision, or Senses. Influence grows when you feed on proto-humans, spare a downed proto-human, or bring down a wolf or bear. Night eyes and senses drain blood while they are on.
+
 ## Save
 
-Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, and time of day. Older saves are upgraded automatically.
+Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, powers, and influence. Older saves are upgraded automatically.
 
 The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the default. The choice is remembered in this browser.
 
@@ -66,6 +73,7 @@ The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the 
 - `src/world` — chunked terrain, caves, sky, and sunlight
 - `src/creatures` — wildlife, proto-humans, and the camp
 - `src/survival` — hunger and sound cues
+- `src/progress` — experience, powers, and influence
 - `src/save` — versioned browser save
 - `src/ui` — title, creator, pause, HUD
 - `ROADMAP.md` — the eight planned steps

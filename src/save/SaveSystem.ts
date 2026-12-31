@@ -1,7 +1,7 @@
 import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -46,6 +46,7 @@ export function loadSave(): SaveGame | null {
         pitch: isFiniteNumber(migrated.camera?.pitch) ? migrated.camera!.pitch : 0.28,
       },
       timeOfDay: isFiniteNumber(migrated.timeOfDay) ? migrated.timeOfDay : 0.04,
+      progress: sanitizeProgress(migrated.progress),
     };
   } catch {
     return null;
@@ -59,6 +60,7 @@ export function writeSave(save: SaveGame): void {
     savedAt: new Date().toISOString(),
     character: sanitizeAppearance(save.character),
     timeOfDay: isFiniteNumber(save.timeOfDay) ? save.timeOfDay : 0.04,
+    progress: sanitizeProgress(save.progress),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
 }
@@ -74,7 +76,27 @@ function hungerValue(player: Partial<PlayerSave> | undefined): number {
   return 100;
 }
 
+function sanitizeProgress(progress: SaveGame["progress"] | undefined): SaveGame["progress"] {
+  const powers = Array.isArray(progress?.powers) ? progress.powers.filter((id) => typeof id === "string") : [];
+  const explored = Array.isArray(progress?.explored) ? progress.explored.filter((key) => typeof key === "string") : [];
+  return {
+    xp: isFiniteNumber(progress?.xp) ? progress.xp : 0,
+    level: isFiniteNumber(progress?.level) ? Math.max(1, progress.level) : 1,
+    points: isFiniteNumber(progress?.points) ? Math.max(0, progress.points) : 0,
+    powers,
+    influence: isFiniteNumber(progress?.influence) ? Math.max(0, progress.influence) : 0,
+    explored,
+  };
+}
+
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
+  if (parsed.version === 3) {
+    return {
+      ...parsed,
+      version: SAVE_VERSION,
+      progress: sanitizeProgress(parsed.progress),
+    };
+  }
   if (parsed.version === 2) {
     const blood = hungerValue(parsed.player);
     return {
@@ -82,6 +104,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       version: SAVE_VERSION,
       timeOfDay: isFiniteNumber(parsed.timeOfDay) ? parsed.timeOfDay : 0.02,
       player: parsed.player ? { ...parsed.player, blood, hunger: blood } : parsed.player,
+      progress: sanitizeProgress(undefined),
     };
   }
   if (parsed.version === 1 || parsed.version === undefined) {
@@ -90,6 +113,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       version: SAVE_VERSION,
       timeOfDay: 0.02,
       player: parsed.player ? { ...parsed.player, blood: 100, hunger: 100 } : parsed.player,
+      progress: sanitizeProgress(undefined),
     };
   }
   return null;

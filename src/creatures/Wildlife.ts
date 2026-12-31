@@ -19,6 +19,10 @@ export interface WildlifeResult {
   feedPrompt: string | null;
   feeding: boolean;
   fedBlood: number;
+  fedKind: CreatureKind | null;
+  hit: boolean;
+  downed: CreatureKind[];
+  spared: number;
   cue: "attack" | "hit" | "feed" | null;
 }
 
@@ -80,6 +84,12 @@ export class Wildlife {
   private readonly creatures: Creature[] = [];
   private feedTarget: Creature | null = null;
   private feedTimer = 0;
+  private clawDamage = 22;
+  private highlight = false;
+  private carried: Creature | null = null;
+  private thrown: { mesh: THREE.Object3D; vx: number; vz: number; life: number } | null = null;
+  private readonly sparedIds = new Set<number>();
+  private readonly downedSeen = new Set<number>();
   private nextId = 1;
   private shadows = true;
 
@@ -110,6 +120,10 @@ export class Wildlife {
     this.creatures.length = 0;
     this.feedTarget = null;
     this.feedTimer = 0;
+    this.carried = null;
+    this.thrown = null;
+    this.sparedIds.clear();
+    this.downedSeen.clear();
     for (const spawn of SPAWNS) this.spawn(spawn.kind, spawn.x, spawn.z, spawn.fighter === true);
     this.setShadows(this.shadows);
   }
@@ -133,6 +147,9 @@ export class Wildlife {
     let playerDamage = 0;
     let cue: WildlifeResult["cue"] = null;
     let fedBlood = 0;
+    let fedKind: CreatureKind | null = null;
+    const downed: CreatureKind[] = [];
+    let spared = 0;
 
     if (this.feedTarget) {
       this.feedTimer -= dt;
@@ -142,20 +159,39 @@ export class Wildlife {
         this.feedTarget.state = "fed";
         this.feedTarget.feedable = false;
         this.feedTarget.model.visible = false;
+        fedKind = this.feedTarget.kind;
         this.feedTarget = null;
         cue = "feed";
       }
-      return { playerDamage: 0, feedPrompt: "Feeding…", feeding: true, fedBlood, cue };
+      return { playerDamage: 0, feedPrompt: "Feeding…", feeding: true, fedBlood, fedKind, hit: false, downed: [], spared: 0, cue };
     }
 
+    this.updateThrow(dt, downed);
+    if (this.carried) this.holdCarried(player);
+
+    let hit = false;
     if (attack) {
-      const hit = this.claw(player);
+      hit = this.claw(player);
       if (hit) cue = "hit";
     }
 
     for (const creature of this.creatures) {
       if (creature.state === "fed") continue;
+      if (creature === this.carried) continue;
       this.think(creature, dt, player);
+      if (creature.state === "down" && !this.downedSeen.has(creature.id)) {
+        this.downedSeen.add(creature.id);
+        downed.push(creature.kind);
+      }
+      if (
+        creature.kind === "proto" &&
+        creature.state === "down" &&
+        !this.sparedIds.has(creature.id) &&
+        Math.hypot(creature.x - player.x, creature.z - player.z) > 10
+      ) {
+        this.sparedIds.add(creature.id);
+        spared += 1;
+      }
       if (creature.state === "fight" && creature.attackCd <= 0) {
         const dist = Math.hypot(creature.x - player.x, creature.z - player.z);
         if (dist < 1.7 && !player.dodging) {
@@ -173,14 +209,22 @@ export class Wildlife {
       this.feedTimer = 1.35;
       target.alert = 0;
       cue = "feed";
-      return { playerDamage, feedPrompt: "Feeding…", feeding: true, fedBlood: 0, cue };
+      return { playerDamage, feedPrompt: "Feeding…", feeding: true, fedBlood: 0, fedKind: null, hit: false, downed: [], spared: 0, cue };
     }
 
     return {
       playerDamage,
-      feedPrompt: target ? `Press R to feed on the ${label(target.kind)}` : null,
+      feedPrompt: this.carried
+        ? "Press G to throw"
+        : target
+          ? `Press R to feed on the ${label(target.kind)}`
+          : null,
       feeding: false,
       fedBlood: 0,
+      fedKind,
+      hit,
+      downed,
+      spared,
       cue,
     };
   }
@@ -213,6 +257,7 @@ export class Wildlife {
     this.nextId += 1;
     this.creatures.push(creature);
     this.place(creature, 0);
+    this.paint(creature);
   }
 
   private think(creature: Creature, dt: number, player: PlayerPresence): void {
@@ -301,7 +346,7 @@ export class Wildlife {
       if (dist > 2.4 || dist < 0.001) continue;
       const facing = (dx / dist) * forwardX + (dz / dist) * forwardZ;
       if (dist > 1.35 && facing < 0.05) continue;
-      creature.health -= 22;
+      creature.health -= this.clawDamage;
       creature.alert = 2;
       hit = true;
       if (creature.health <= 0) {
@@ -310,6 +355,110 @@ export class Wildlife {
       }
     }
     return hit;
+  }
+
+  setClawDamage(amount: number): void {
+    this.clawDamage = amount;
+  }
+
+  setHighlight(on: boolean): void {
+    this.highlight = on;
+    for (const creature of this.creatures) this.paint(creature);
+  }
+
+  nearest(x: number, z: number): { kind: CreatureKind; dist: number } | null {
+    let best: { kind: CreatureKind; dist: number } | null = null;
+    for (const creature of this.creatures) {
+      if (creature.state === "fed") continue;
+      const dist = Math.hypot(creature.x - x, creature.z - z);
+      if (!best || dist < best.dist) best = { kind: creature.kind, dist };
+    }
+    return best;
+  }
+
+  toggleCarry(player: PlayerPresence): boolean {
+    if (this.carried) {
+      this.throwCarried(player);
+      return true;
+    }
+    let best: Creature | null = null;
+    let bestDist = 2.4;
+    for (const creature of this.creatures) {
+      if (creature.state !== "down") continue;
+      const dist = Math.hypot(creature.x - player.x, creature.z - player.z);
+      if (dist < bestDist) {
+        best = creature;
+        bestDist = dist;
+      }
+    }
+    if (!best) return false;
+    this.carried = best;
+    best.model.rotation.z = 0;
+    return true;
+  }
+
+  private holdCarried(player: PlayerPresence): void {
+    if (!this.carried) return;
+    this.carried.x = player.x + Math.sin(player.facing) * 0.9;
+    this.carried.z = player.z + Math.cos(player.facing) * 0.9;
+    this.carried.model.position.set(this.carried.x, player.y + 1.1, this.carried.z);
+  }
+
+  private throwCarried(player: PlayerPresence): void {
+    if (!this.carried) return;
+    const body = this.carried;
+    this.carried = null;
+    this.thrown = {
+      mesh: body.model,
+      vx: Math.sin(player.facing) * 14,
+      vz: Math.cos(player.facing) * 14,
+      life: 0.55,
+    };
+    body.x = player.x;
+    body.z = player.z;
+    (body as Creature & { thrown?: boolean }).thrown = true;
+    this.thrownMesh = body;
+  }
+
+  private thrownMesh: Creature | null = null;
+
+  private updateThrow(dt: number, downed: CreatureKind[]): void {
+    if (!this.thrown || !this.thrownMesh) return;
+    this.thrown.life -= dt;
+    this.thrownMesh.x += this.thrown.vx * dt;
+    this.thrownMesh.z += this.thrown.vz * dt;
+    const y = this.world.groundHeight(this.thrownMesh.x, this.thrownMesh.z);
+    this.thrownMesh.model.position.set(this.thrownMesh.x, y + Math.max(0, this.thrown.life) * 1.4, this.thrownMesh.z);
+    for (const creature of this.creatures) {
+      if (creature === this.thrownMesh || creature.state === "fed" || creature.state === "down") continue;
+      if (Math.hypot(creature.x - this.thrownMesh.x, creature.z - this.thrownMesh.z) < 1.5) {
+        creature.health -= 18;
+        creature.alert = 2;
+        if (creature.health <= 0) {
+          creature.health = 0;
+          creature.state = "down";
+          if (!this.downedSeen.has(creature.id)) {
+            this.downedSeen.add(creature.id);
+            downed.push(creature.kind);
+          }
+        }
+      }
+    }
+    if (this.thrown.life <= 0) {
+      this.thrownMesh.model.rotation.z = Math.PI / 2;
+      this.thrown = null;
+      this.thrownMesh = null;
+    }
+  }
+
+  private paint(creature: Creature): void {
+    creature.model.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const material = child.material;
+      if (!(material instanceof THREE.MeshStandardMaterial)) return;
+      material.emissive.set(this.highlight && creature.state !== "fed" ? 0x6a2030 : 0x000000);
+      material.emissiveIntensity = this.highlight ? 0.55 : 0;
+    });
   }
 
   private feedCandidate(player: PlayerPresence): Creature | null {

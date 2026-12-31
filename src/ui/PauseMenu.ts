@@ -12,6 +12,7 @@ export class PauseMenu {
     onSave: () => void,
     onQuit: () => void,
     onQuality: (level: QualityLevel) => void,
+    onPowers: () => void,
   ) {
     this.root = el("div", "screen pause-screen");
     const panel = el("div", "pause-panel");
@@ -20,13 +21,16 @@ export class PauseMenu {
     const resume = el("button", "menu-btn primary", "Resume");
     resume.type = "button";
     resume.addEventListener("click", onResume);
+    const powers = el("button", "menu-btn", "Powers");
+    powers.type = "button";
+    powers.addEventListener("click", onPowers);
     const save = el("button", "menu-btn", "Save");
     save.type = "button";
     save.addEventListener("click", onSave);
     const quit = el("button", "menu-btn", "Return to title");
     quit.type = "button";
     quit.addEventListener("click", onQuit);
-    actions.append(resume, save, quit);
+    actions.append(resume, powers, save, quit);
 
     const quality = el("div", "quality-row");
     quality.append(el("span", "choice-label", "Graphics"));

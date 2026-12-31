@@ -22,6 +22,9 @@ import { World } from "../world/World";
 import { Wildlife } from "../creatures/Wildlife";
 import { AudioCues } from "../survival/AudioCues";
 import { hungerLabel } from "../survival/Hunger";
+import { Progress, type PowerId } from "../progress/Progress";
+import { PowerMenu } from "../ui/PowerMenu";
+import { CHUNK_SIZE } from "../world/Height";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -49,6 +52,11 @@ export class Game {
   private creator: CharacterCreator;
   private pause: PauseMenu;
   private hud: HUD;
+  private powers: PowerMenu;
+  private readonly progress = new Progress();
+  private nightVision = false;
+  private senses = false;
+  private sensePulse = 0;
   private running = false;
   private readonly world = new World();
   private sky: SkyCycle;
@@ -117,6 +125,12 @@ export class Game {
       () => this.saveGame(),
       () => this.quitToTitle(),
       (level) => this.setQuality(level),
+      () => this.openPowers(),
+    );
+    this.powers = new PowerMenu(
+      uiRoot,
+      (id) => this.unlockPower(id),
+      () => this.closePowers(),
     );
     this.pause.setQuality(this.quality);
     this.hud = new HUD(uiRoot);
@@ -155,11 +169,13 @@ export class Game {
         bodyY: this.playerModel ? this.playerModel.root.position.y : 0,
         blood: this.controller?.blood ?? 0,
         creatures: this.wildlife.summary(),
+        progress: this.progress.toSave(),
         feeding: this.controller?.feeding ?? false,
       }),
       setBlood: (blood: number) => {
         if (this.controller) this.controller.blood = blood;
       },
+      addXp: (amount: number) => this.progress.addXp(amount),
     };
     (window as unknown as { nightsire: typeof api }).nightsire = api;
   }
@@ -278,7 +294,12 @@ export class Game {
     if (this.mode === "title") this.updateTitle(dt);
     if (this.mode === "creator") this.updateCreator(dt, pad);
     if (this.mode === "playing") this.updatePlaying(dt, pad);
-    else {
+    else if (this.mode === "powers") {
+      const menu = this.input.poll();
+      if (menu.powers || this.input.consumePause() || pad.powersPressed || pad.backPressed || pad.pausePressed) {
+        this.closePowers();
+      }
+    } else {
       this.input.poll();
       this.input.consumePause();
       this.input.consumeJump();
@@ -286,7 +307,7 @@ export class Game {
     if (pausedAtStart && this.mode === "paused" && pad.pausePressed) this.resume();
     this.fxTime += dt;
     this.world.tick(dt);
-    if (this.mode === "paused") {
+    if (this.mode === "paused" || this.mode === "powers") {
       this.updateSky(0, false);
       this.renderWorld();
     } else if (this.mode === "creator") {
@@ -320,6 +341,10 @@ export class Game {
       return;
     }
     const state = this.mergePad(this.input.poll(), pad);
+    if (state.powers || pad.powersPressed) {
+      this.openPowers();
+      return;
+    }
     if (pad.using) this.usingGamepad = true;
     else if (state.forward || state.back || state.left || state.right || state.lookX !== 0 || state.lookY !== 0) {
       this.usingGamepad = false;
@@ -334,6 +359,14 @@ export class Game {
     if (state.lookDown) this.follow.applyLook(0, keyLook * 0.7);
     if (!this.controller || !this.playerModel) return;
     this.world.update(this.controller.position.x, this.controller.position.z);
+    this.controller.runBoost = this.progress.has("speed_run") ? 1.28 : 1;
+    this.wildlife.setClawDamage(this.progress.has("strength_hits") ? 34 : 22);
+    if ((state.dash || pad.dashPressed) && this.progress.has("speed_dash")) {
+      if (this.controller.tryDash()) this.audio.play("dodge");
+    }
+    if ((state.vision || pad.visionPressed) && this.progress.has("night_vision")) this.toggleVision();
+    if ((state.senses || pad.sensesPressed) && this.progress.has("senses")) this.toggleSenses();
+    if ((state.carry || pad.carryPressed) && this.progress.has("strength_throw")) this.tryCarry();
     this.controller.update(dt, state, this.follow.yaw, jump);
     this.updateSky(dt, true);
     this.applySunlight(dt);
@@ -358,6 +391,8 @@ export class Game {
       hungerLabel(this.controller.blood),
       this.feedPrompt,
       this.causeTimer > 0 ? this.controller.damageCause : "",
+      `Level ${this.progress.level} · Influence ${this.progress.influence}`,
+      this.progress.notice || this.senseText(),
     );
   }
 
@@ -387,10 +422,21 @@ export class Game {
     }
     if (result.fedBlood > 0) {
       this.controller.feed(result.fedBlood);
+      this.progress.addXp(28);
+      if (result.fedKind === "proto") this.progress.addInfluence(5);
       this.audio.play("feed");
     } else if (result.cue === "hit") this.audio.play("hit");
-    else if (result.cue === "attack") this.audio.play("attack");
-    else if (result.cue === "feed") this.audio.play("feed");
+    if (result.hit) this.progress.addXp(5);
+    for (const kind of result.downed) {
+      this.progress.addXp(16);
+      if (kind === "wolf" || kind === "bear") this.progress.addInfluence(3);
+    }
+    if (result.spared > 0) this.progress.addInfluence(2 * result.spared);
+    this.progress.visit(`${Math.floor(this.controller.position.x / CHUNK_SIZE)},${Math.floor(this.controller.position.z / CHUNK_SIZE)}`);
+    this.progress.tick(dt);
+    this.applyPowerDrain(dt);
+    if (result.fedBlood <= 0 && result.cue === "attack") this.audio.play("attack");
+    else if (result.fedBlood <= 0 && result.cue === "feed") this.audio.play("feed");
     if (state.attack) this.audio.play("attack");
     if (state.dodge) this.audio.play("dodge");
     if (this.controller.damageCause) this.causeTimer = 2.2;
@@ -429,7 +475,15 @@ export class Game {
       return;
     }
     const root =
-      this.mode === "title" ? this.title.root : this.mode === "creator" ? this.creator.root : this.mode === "paused" ? this.pause.root : null;
+      this.mode === "title"
+        ? this.title.root
+        : this.mode === "creator"
+          ? this.creator.root
+          : this.mode === "paused"
+            ? this.pause.root
+            : this.mode === "powers"
+              ? this.powers.root
+              : null;
     if (!root || root.hidden) return;
     if (pad.navX !== 0 || pad.navY !== 0) {
       this.usingGamepad = true;
@@ -442,7 +496,85 @@ export class Game {
     if (pad.backPressed) {
       if (this.mode === "creator") this.showTitle();
       if (this.mode === "paused") this.resume();
+      if (this.mode === "powers") this.closePowers();
     }
+  }
+
+  private openPowers(): void {
+    if (this.mode !== "playing" && this.mode !== "paused") return;
+    this.mode = "powers";
+    this.input.setLookEnabled(false);
+    this.input.exitPointerLock();
+    this.pause.setVisible(false);
+    this.hud.setVisible(false);
+    this.powers.render(this.progress);
+    this.powers.setVisible(true);
+    this.menuNav.reset(this.powers.root);
+  }
+
+  private closePowers(): void {
+    if (this.mode !== "powers") return;
+    this.mode = "playing";
+    this.powers.setVisible(false);
+    this.hud.setVisible(true);
+    this.input.setLookEnabled(true);
+    this.input.requestPointerLock();
+  }
+
+  private unlockPower(id: PowerId): void {
+    const error = this.progress.unlock(id);
+    this.powers.render(this.progress);
+    this.powers.showStatus(error || "Learned.");
+  }
+
+  private toggleVision(): void {
+    this.nightVision = !this.nightVision;
+    document.body.classList.toggle("night-vision", this.nightVision);
+    this.progress.show(this.nightVision ? "Night eyes open." : "Night eyes close.");
+  }
+
+  private toggleSenses(): void {
+    this.senses = !this.senses;
+    this.wildlife.setHighlight(this.senses);
+    this.progress.show(this.senses ? "You hear the living." : "The heartbeat fades.");
+  }
+
+  private tryCarry(): void {
+    if (!this.controller) return;
+    if (this.controller.blood < 4) return;
+    const player = {
+      x: this.controller.position.x,
+      y: this.controller.position.y,
+      z: this.controller.position.z,
+      facing: this.controller.facing,
+      crouching: this.controller.crouching,
+      running: this.controller.running,
+      speed: this.controller.speed,
+      dodging: this.controller.dodging,
+    };
+    if (this.wildlife.toggleCarry(player)) {
+      this.controller.blood -= 4;
+      this.audio.play("hit");
+    }
+  }
+
+  private applyPowerDrain(dt: number): void {
+    if (!this.controller) return;
+    if (this.nightVision) this.controller.blood = Math.max(0, this.controller.blood - 1.1 * dt);
+    if (this.senses) this.controller.blood = Math.max(0, this.controller.blood - 1.4 * dt);
+    this.sensePulse += dt;
+    if (this.senses && this.sensePulse > 1.1) {
+      this.sensePulse = 0;
+      const near = this.wildlife.nearest(this.controller.position.x, this.controller.position.z);
+      if (near && near.dist < 18) this.audio.play("feed");
+    }
+  }
+
+  private senseText(): string {
+    if (!this.senses || !this.controller) return "";
+    const near = this.wildlife.nearest(this.controller.position.x, this.controller.position.z);
+    if (!near || near.dist > 18) return "";
+    return "A heartbeat is nearby.";
   }
 
   private updateSky(dt: number, advance: boolean): void {
@@ -518,6 +650,7 @@ export class Game {
     this.title.setVisible(true, loadSave() !== null);
     this.creator.setVisible(false);
     this.pause.setVisible(false);
+    this.powers.setVisible(false);
     this.hud.setVisible(false);
   }
 
@@ -541,6 +674,9 @@ export class Game {
   private beginNewGame(appearance: CharacterAppearance): void {
     this.appearance = cloneAppearance(appearance);
     this.sky.setTime(NEW_GAME_TIME);
+    this.progress.reset();
+    this.nightVision = false;
+    this.senses = false;
     this.wildlife.reset();
     this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
     this.follow.yaw = Math.PI;
@@ -555,6 +691,14 @@ export class Game {
     if (!save) return;
     this.appearance = cloneAppearance(save.character);
     this.sky.setTime(save.timeOfDay);
+    this.progress.reset({
+      xp: save.progress.xp,
+      level: save.progress.level,
+      points: save.progress.points,
+      powers: save.progress.powers.filter((id): id is PowerId => typeof id === "string") as PowerId[],
+      influence: save.progress.influence,
+      explored: save.progress.explored,
+    });
     this.wildlife.reset();
     this.spawnPlayer(
       save.player.x,
@@ -598,6 +742,7 @@ export class Game {
     this.title.setVisible(false, false);
     this.creator.setVisible(false);
     this.pause.setVisible(false);
+    this.powers.setVisible(false);
     this.hud.setVisible(true);
     this.input.requestPointerLock();
   }
@@ -646,6 +791,7 @@ export class Game {
         pitch: this.follow.pitch,
       },
       timeOfDay: this.sky.timeOfDay,
+      progress: this.progress.toSave(),
     };
     writeSave(save);
     if (this.mode === "paused") this.pause.showSaved();
