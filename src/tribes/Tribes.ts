@@ -606,6 +606,15 @@ export class Tribes {
       spearMat.color.set(this.era.tool === "stone" ? 0x6b5340 : 0xcfc6b0);
     }
     member.cloth.visible = member.child || !this.nudity || this.era.clothing;
+    const covered = member.cloth.visible;
+    member.model.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const material = child.material;
+      if (!(material instanceof THREE.MeshStandardMaterial)) return;
+      if (material.name === "Shirt" || material.name === "Pants" || material.name === "Socks") {
+        material.color.set(covered ? 0x6a5340 : 0x8a654c);
+      }
+    });
     if (member.role === "shaman" && !member.child) {
       member.cloth.visible = true;
       const clothMat = member.cloth.material;
@@ -619,7 +628,7 @@ export class Tribes {
     member.model.position.set(member.x, y, member.z);
     member.model.rotation.y = member.facing;
     const moving = member.state === "routine" || member.state === "flee" || member.state === "fight";
-    animateCreature(member.model, performance.now() * 0.001 + member.x, moving, member.state === "down");
+    animateCreature(member.model, performance.now() * 0.001 + member.x, moving, member.state === "down", 0.016);
     member.torch.visible = this.era.torches && night && (member.role === "watchman" || member.role === "hunter");
   }
 

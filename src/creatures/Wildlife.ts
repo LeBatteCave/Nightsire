@@ -377,7 +377,7 @@ export class Wildlife {
     if (this.feedTarget !== creature) creature.model.rotation.x = 0;
     const down = creature.state === "down" || creature.state === "fed";
     const moving = creature.state === "wander" || creature.state === "flee" || creature.state === "fight";
-    animateCreature(creature.model, performance.now() * 0.001 + creature.id, moving, creature.state === "down");
+    animateCreature(creature.model, performance.now() * 0.001 + creature.id, moving, creature.state === "down", dt);
     if (!down) {
       const bob = creature.state === "wander" ? 0.015 : 0.03;
       creature.model.position.y = y + Math.abs(Math.sin(performance.now() * 0.008 + creature.id)) * bob;

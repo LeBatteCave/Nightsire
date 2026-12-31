@@ -11,6 +11,7 @@ export interface QualitySettings {
   grain: boolean;
   grass: number;
   waterReflect: boolean;
+  godRays: boolean;
 }
 
 const KEY = "nightsire.quality";
@@ -27,6 +28,7 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     grain: false,
     grass: 0,
     waterReflect: false,
+    godRays: false,
   },
   medium: {
     level: "medium",
@@ -38,7 +40,8 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     dof: false,
     grain: true,
     grass: 28,
-    waterReflect: false,
+    waterReflect: true,
+    godRays: false,
   },
   high: {
     level: "high",
@@ -51,6 +54,7 @@ export const QUALITY: Record<QualityLevel, QualitySettings> = {
     grain: true,
     grass: 56,
     waterReflect: true,
+    godRays: true,
   },
 };
 

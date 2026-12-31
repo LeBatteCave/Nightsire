@@ -21,6 +21,10 @@ export class World {
     this.chunks.setGrassCount(count);
   }
 
+  setWaterReflect(on: boolean): void {
+    this.chunks.setWaterReflect(on);
+  }
+
   groundHeight(x: number, z: number): number {
     return caveFloor(x, z) ?? terrainHeight(x, z);
   }
