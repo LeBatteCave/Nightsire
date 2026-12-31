@@ -64,7 +64,7 @@ Blood is hunger. It drains slowly while you stand, and faster while you run, cla
 
 Feeding, hunting, fighting, and exploring new ground earn experience. A level-up is announced. Levels unlock nothing yet. New powers can be added later, one at a time.
 
-A new game then walks through five short chapters. Each starts with a title card that names the place and the date. The crystal fall is the first chapter, at Jebel Irhoud, about 300,000 years ago. Then Blombos Cave, about 75,000 years ago; Shanidar Cave, about 60,000 years ago; Lascaux, about 17,000 years ago; and 10,000 BC, when the first villages begin the main game. The land stays the same. The year and the chapter card mark the jump. Pause, then Settings, can skip the tutorial or the current chapter. The same skip is stored in this browser. In a development build, `nightsire.skipChapter()` and `nightsire.setChapter(n)` do the same.
+A new game then walks through five short chapters. Each starts with a title card that names the place and the date. The crystal fall is the first chapter, at Jebel Irhoud, about 300,000 years ago. Then Blombos Cave, about 75,000 years ago; Shanidar Cave, about 60,000 years ago; Lascaux, about 17,000 years ago; and 10,000 BC, when the first villages begin the main game. The land stays the same. The year and the chapter card mark the jump.
 
 After the tutorial, each level-up moves the world year forward. Level 1 is 10,000 BC. Early jumps are large, about 120 years, and they shrink toward about one year per level near 2026. Level 276 reaches 2026. The curve lives in `YEAR_CURVE` in `src/ages/YearCurve.ts`. The game menu shows the current year and era.
 
@@ -87,7 +87,7 @@ Pause, then Settings, has Graphics (Low, Medium, or High), Blood & gore, and Nud
 - `src/progress` — experience and levels, with an empty power registry
 - `src/tribes` — proto-human camps, routines, and attitudes
 - `src/ages` — era data, the year curve, and age changes
-- `src/tutorial` — chapter dates, skips, and saved chapter progress
+- `src/tutorial` — chapter dates and saved chapter progress
 - `src/origin` — the crimson crystal, the Year 0 scene, and the bubble
 - `src/save` — versioned browser save
 - `src/ui` — title, creator, pause, HUD

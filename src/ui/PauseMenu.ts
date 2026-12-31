@@ -10,8 +10,6 @@ export class PauseMenu {
   private qualityButtons: HTMLButtonElement[] = [];
   private goreButtons: HTMLButtonElement[] = [];
   private nudityButtons: HTMLButtonElement[] = [];
-  private skipButtons: HTMLButtonElement[] = [];
-  private skipChapterBtn: HTMLButtonElement;
 
   constructor(
     parent: HTMLElement,
@@ -21,8 +19,6 @@ export class PauseMenu {
     onQuality: (level: QualityLevel) => void,
     onGore: (level: GoreLevel) => void,
     onNudity: (on: boolean) => void,
-    onSkipTutorial: (on: boolean) => void,
-    onSkipChapter: () => void,
   ) {
     this.root = el("div", "screen pause-screen");
     const panel = el("div", "pause-panel");
@@ -87,22 +83,7 @@ export class PauseMenu {
       nudityRow.append(btn);
     });
     nudity.append(nudityRow);
-    const skip = el("div", "quality-row");
-    skip.append(el("span", "choice-label", "Skip tutorial"));
-    const skipRow = el("div", "choice-row");
-    ([true, false] as boolean[]).forEach((on) => {
-      const btn = el("button", "choice-btn", on ? "On" : "Off");
-      btn.type = "button";
-      btn.dataset.skip = on ? "on" : "off";
-      btn.addEventListener("click", () => onSkipTutorial(on));
-      this.skipButtons.push(btn);
-      skipRow.append(btn);
-    });
-    skip.append(skipRow);
-    this.skipChapterBtn = el("button", "menu-btn", "Skip this chapter");
-    this.skipChapterBtn.type = "button";
-    this.skipChapterBtn.addEventListener("click", onSkipChapter);
-    this.settings.append(quality, gore, nudity, skip, this.skipChapterBtn);
+    this.settings.append(quality, gore, nudity);
 
     this.status = el("p", "save-status");
     panel.append(actions, this.settings, this.status);
@@ -126,16 +107,6 @@ export class PauseMenu {
     for (const btn of this.nudityButtons) {
       btn.classList.toggle("selected", btn.dataset.nudity === (on ? "on" : "off"));
     }
-  }
-
-  setSkipTutorial(on: boolean): void {
-    for (const btn of this.skipButtons) {
-      btn.classList.toggle("selected", btn.dataset.skip === (on ? "on" : "off"));
-    }
-  }
-
-  setSkipChapterVisible(visible: boolean): void {
-    this.skipChapterBtn.hidden = !visible;
   }
 
   setVisible(visible: boolean): void {

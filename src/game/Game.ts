@@ -31,7 +31,7 @@ import { CHUNK_SIZE } from "../world/Height";
 import { Tribes } from "../tribes/Tribes";
 import { Ages } from "../ages/Eras";
 import { formatYear, yearForLevel } from "../ages/YearCurve";
-import { CHAPTER_START, CHAPTERS, setTutorialSkip, Tutorial, tutorialSkipEnabled } from "../tutorial/Chapters";
+import { CHAPTER_START, CHAPTERS, Tutorial } from "../tutorial/Chapters";
 import { CAVES, cavePoint } from "../world/Caves";
 import { EraCard } from "../ui/EraCard";
 import { AgeGate } from "../ui/AgeGate";
@@ -171,13 +171,10 @@ export class Game {
       (level) => this.setQuality(level),
       (level) => this.setGore(level),
       (on) => this.setNudity(on),
-      (on) => this.setSkipTutorial(on),
-      () => this.skipChapter(),
     );
     this.pause.setQuality(this.quality);
     this.pause.setGore(this.goreLevel);
     this.pause.setNudity(this.nudity);
-    this.pause.setSkipTutorial(tutorialSkipEnabled());
     this.ageGate = new AgeGate(uiRoot, () => this.acceptAge());
     this.eraCard = new EraCard(uiRoot, () => this.closeEraCard());
     this.canvas.tabIndex = 0;
@@ -282,9 +279,6 @@ export class Game {
         if (!recipe) return "Unknown recipe.";
         return this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
       },
-      skipChapter: () => this.skipChapter(),
-      setChapter: (chapter: number) => this.setChapter(chapter),
-      setSkipTutorial: (on: boolean) => this.setSkipTutorial(on),
       tents: () => this.campLife.tentSummary(),
       strikeTent: () => {
         if (!this.controller) return null;
@@ -413,15 +407,14 @@ export class Game {
     else if (this.mode === "intro") {
       // Skip is handled in updateIntro.
     } else if (this.mode === "era") {
-      const menu = this.input.poll();
+      this.input.poll();
       if (
         this.input.consumePause() ||
         this.input.consumeJump() ||
         pad.confirmPressed ||
         pad.jumpPressed ||
         pad.backPressed ||
-        pad.pausePressed ||
-        menu.feed
+        pad.pausePressed
       ) {
         this.closeEraCard();
       }
@@ -517,7 +510,7 @@ export class Game {
     if (this.input.consumeGather() || pad.gatherPressed) {
       if (this.nearPainting()) {
         this.tutorial.state.painting = true;
-        this.progress.show("A red star falls. The figures run from a red mist.");
+        this.progress.show("A painting on the cave wall.");
       } else {
         const found = this.campLife.interact(this.controller.position.x, this.controller.position.z);
         if (found) {
@@ -1059,8 +1052,6 @@ export class Game {
     this.input.exitPointerLock();
     this.menuNav.reset(this.pause.root);
     this.pause.setEra(`${formatYear(this.ages.year)} · ${this.ages.current().name} · Day ${Math.floor(this.ages.daysPassed) + 1}`);
-    this.pause.setSkipTutorial(tutorialSkipEnabled());
-    this.pause.setSkipChapterVisible(!this.tutorial.state.done);
     this.pause.setVisible(true);
     this.hud.setVisible(false);
   }
@@ -1117,31 +1108,22 @@ export class Game {
       new THREE.PlaneGeometry(1.6, 1.1),
       new THREE.MeshStandardMaterial({ color: 0x3a2a22, roughness: 0.95 }),
     );
-    const star = new THREE.Mesh(
-      new THREE.CircleGeometry(0.11, 8),
-      new THREE.MeshStandardMaterial({ color: 0x8a1820, emissive: 0x6a1018, emissiveIntensity: 0.42 }),
-    );
-    star.position.set(-0.28, 0.28, 0.02);
-    const streak = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.08, 0.42),
-      new THREE.MeshStandardMaterial({ color: 0x6a1218, emissive: 0x4a0c12, emissiveIntensity: 0.28 }),
-    );
-    streak.position.set(-0.12, 0.12, 0.02);
-    streak.rotation.z = 0.7;
-    const mist = new THREE.Mesh(
-      new THREE.CircleGeometry(0.26, 8),
-      new THREE.MeshStandardMaterial({ color: 0x6a1820, transparent: true, opacity: 0.5 }),
-    );
-    mist.position.set(0.08, -0.02, 0.02);
-    group.add(wall, star, streak, mist);
-    for (let i = 0; i < 4; i += 1) {
-      const figure = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.07, 0.22),
-        new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.9 }),
+    group.add(wall);
+    const marks: [number, number, number, number][] = [
+      [-0.32, 0.18, 0.22, 0.08],
+      [-0.08, 0.06, 0.18, 0.07],
+      [0.18, 0.16, 0.16, 0.06],
+      [-0.22, -0.16, 0.14, 0.2],
+      [0.08, -0.18, 0.12, 0.18],
+      [0.28, -0.12, 0.1, 0.16],
+    ];
+    for (const [x, y, w, h] of marks) {
+      const mark = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.92 }),
       );
-      figure.position.set(0.28 + i * 0.12, -0.22, 0.025);
-      figure.rotation.z = -0.35;
-      group.add(figure);
+      mark.position.set(x, y, 0.02);
+      group.add(mark);
     }
     group.position.set(point.x, cave.floorY + 1.3, point.z);
     group.rotation.y = Math.atan2(cave.dirX, cave.dirZ);
@@ -1156,10 +1138,6 @@ export class Game {
   }
 
   private beginTutorialAfterIntro(): void {
-    if (tutorialSkipEnabled()) {
-      this.finishTutorial();
-      return;
-    }
     this.tutorial.reset();
     this.enterChapter(0, true);
   }
@@ -1184,10 +1162,6 @@ export class Game {
 
   private tickTutorial(): void {
     if (this.tutorial.state.done || !this.controller) return;
-    if (tutorialSkipEnabled()) {
-      this.finishTutorial();
-      return;
-    }
     const moved = Math.hypot(this.controller.position.x - this.chapterStart.x, this.controller.position.z - this.chapterStart.z);
     if (moved > 3.2) this.tutorial.state.moved = true;
     if (this.controller.crouching) this.tutorial.state.crouched = true;
@@ -1209,34 +1183,6 @@ export class Game {
     this.tutorial.state.chapter = CHAPTERS.length - 1;
     this.tutorial.state.done = true;
     this.enterChapter(CHAPTERS.length - 1, true);
-  }
-
-  private skipChapter(): void {
-    if (this.tutorial.state.done) return;
-    if (this.mode === "paused") this.resume();
-    this.advanceChapter();
-    this.saveGame();
-  }
-
-  private setChapter(chapter: number): void {
-    if (this.mode !== "playing" && this.mode !== "paused" && this.mode !== "era") return;
-    if (this.mode === "paused" || this.mode === "era") {
-      this.mode = "playing";
-      this.pause.setVisible(false);
-      this.eraCard.setVisible(false);
-      this.hud.setVisible(true);
-    }
-    this.tutorial.state.done = chapter >= CHAPTERS.length - 1;
-    this.enterChapter(chapter, true);
-  }
-
-  private setSkipTutorial(on: boolean): void {
-    setTutorialSkip(on);
-    this.pause.setSkipTutorial(on);
-    if (on && !this.tutorial.state.done && (this.mode === "playing" || this.mode === "paused")) {
-      if (this.mode === "paused") this.resume();
-      this.finishTutorial();
-    }
   }
 
   private placePlayer(x: number, z: number): void {

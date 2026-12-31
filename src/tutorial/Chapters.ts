@@ -53,16 +53,6 @@ export const CHAPTER_START: { x: number; z: number }[] = [
   { x: 16.4, z: 2.2 },
 ];
 
-const SKIP_KEY = "nightsire.skipTutorial";
-
-export function tutorialSkipEnabled(): boolean {
-  return localStorage.getItem(SKIP_KEY) === "yes";
-}
-
-export function setTutorialSkip(on: boolean): void {
-  localStorage.setItem(SKIP_KEY, on ? "yes" : "no");
-}
-
 export interface TutorialSave {
   chapter: number;
   done: boolean;
