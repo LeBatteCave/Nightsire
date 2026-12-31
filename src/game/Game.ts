@@ -30,6 +30,9 @@ import { Progress } from "../progress/Progress";
 import { CHUNK_SIZE } from "../world/Height";
 import { Tribes } from "../tribes/Tribes";
 import { Ages } from "../ages/Eras";
+import { formatYear, yearForLevel } from "../ages/YearCurve";
+import { CHAPTER_START, CHAPTERS, Tutorial } from "../tutorial/Chapters";
+import { CAVES, cavePoint } from "../world/Caves";
 import { EraCard } from "../ui/EraCard";
 import { AgeGate } from "../ui/AgeGate";
 import { Gore } from "../survival/Gore";
@@ -80,6 +83,12 @@ export class Game {
   private inventory!: GameMenu;
   private padKind: "keyboard" | "xbox" | "ps5" | "pad" = "keyboard";
   private readonly ages = new Ages();
+  private readonly tutorial = new Tutorial();
+  private chapterCard = false;
+  private chapterStart = { x: 0, z: 0 };
+  private painting: THREE.Group | null = null;
+  private paintingAt = { x: 0, z: 0 };
+  private lastLevel = 1;
   private eraCard: EraCard;
   private ageGate: AgeGate;
   private readonly gore = new Gore();
@@ -171,11 +180,18 @@ export class Game {
     this.canvas.tabIndex = 0;
     this.canvas.addEventListener("pointerdown", () => this.canvas.focus());
     this.hud = new HUD(uiRoot, () => this.toggleGameMenu());
-    this.inventory = new GameMenu(uiRoot, this.campLife, this.progress, (recipe) => {
-      if (!this.controller) return;
-      const message = this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
-      this.progress.show(message);
-    });
+    this.inventory = new GameMenu(
+      uiRoot,
+      this.campLife,
+      this.progress,
+      (recipe) => {
+        if (!this.controller) return;
+        const message = this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
+        this.progress.show(message);
+      },
+      () => `${formatYear(this.ages.year)} · ${this.ages.current().name}`,
+    );
+    this.buildPainting();
     this.introOverlay = document.createElement("div");
     this.introOverlay.className = "intro-overlay";
     this.introOverlay.hidden = true;
@@ -235,6 +251,9 @@ export class Game {
         intro: this.intro ? { time: this.intro.time, done: this.intro.done, year: this.intro.yearShown } : null,
         bubble: this.controller ? insideBubble(this.controller.position.x, this.controller.position.z) : false,
         sunDamage: SUNLIGHT_DAMAGE_ENABLED,
+        tutorial: this.tutorial.toSave(),
+        year: this.ages.year,
+        yearLabel: formatYear(this.ages.year),
       }),
       skipIntro: () => this.finishIntro(),
       setSunDamage: (enabled: boolean) => setSunlightDamageEnabled(enabled),
@@ -388,8 +407,15 @@ export class Game {
     else if (this.mode === "intro") {
       // Skip is handled in updateIntro.
     } else if (this.mode === "era") {
-      const menu = this.input.poll();
-      if (this.input.consumePause() || pad.confirmPressed || pad.backPressed || pad.pausePressed || menu.feed) {
+      this.input.poll();
+      if (
+        this.input.consumePause() ||
+        this.input.consumeJump() ||
+        pad.confirmPressed ||
+        pad.jumpPressed ||
+        pad.backPressed ||
+        pad.pausePressed
+      ) {
         this.closeEraCard();
       }
     } else {
@@ -434,16 +460,19 @@ export class Game {
     if (this.inventory.open) {
       if (this.input.consumePause() || pad.pausePressed || pad.backPressed || this.input.consumeInventory() || pad.inventoryPressed) {
         this.inventory.setOpen(false);
+        this.tickTutorial();
         return;
       }
       if (pad.navX !== 0) this.inventory.cycleTab(pad.navX > 0 ? 1 : -1);
       if (pad.navY !== 0) this.inventory.move(pad.navY > 0 ? 1 : -1);
       if (pad.confirmPressed) this.inventory.craftSelected();
       this.input.poll();
+      this.tickTutorial();
       return;
     }
     if (this.input.consumeInventory() || pad.inventoryPressed) {
       this.inventory.setOpen(true, "inventory");
+      this.tutorial.state.menuOpened = true;
       this.input.exitPointerLock();
       return;
     }
@@ -472,14 +501,29 @@ export class Game {
     this.controller.update(dt, state, this.follow.yaw, jump);
     this.updateSky(dt, true);
     this.ages.advanceDays(dt / cycleSeconds());
+    this.syncWorldYear();
     this.checkEra();
+    if (this.mode !== "playing") return;
+    this.tickTutorial();
     if (this.mode !== "playing") return;
     this.applySunlight(dt);
     if (this.input.consumeGather() || pad.gatherPressed) {
-      const found = this.campLife.interact(this.controller.position.x, this.controller.position.z);
-      if (found) this.progress.show(found);
+      if (this.nearPainting()) {
+        this.tutorial.state.painting = true;
+        this.progress.show("A painting on the cave wall.");
+      } else {
+        const found = this.campLife.interact(this.controller.position.x, this.controller.position.z);
+        if (found) {
+          this.progress.show(found);
+          if (found.startsWith("Took ") || found.startsWith("Picked up") || found === "The tent is empty.") {
+            this.tutorial.state.looted = true;
+          }
+        }
+      }
     }
-    const lootHint = this.campLife.hint(this.controller.position.x, this.controller.position.z);
+    const lootHint = this.nearPainting()
+      ? "Press G to look at the painting"
+      : this.campLife.hint(this.controller.position.x, this.controller.position.z);
     if (lootHint && !this.feedPrompt) this.feedPrompt = lootHint;
     this.updateSurvival(dt, state);
     this.follow.update(this.controller.position, this.controller.lookHeight(), dt);
@@ -517,7 +561,7 @@ export class Game {
       hungerLabel(this.controller.blood),
       this.feedPrompt,
       this.causeTimer > 0 ? this.controller.damageCause : "",
-      `Level ${this.progress.level} · ${this.ages.current().name}`,
+      `Level ${this.progress.level} · ${formatYear(this.ages.year)} · ${this.ages.current().name}`,
       this.progress.notice,
       this.tribePanel,
     );
@@ -570,6 +614,7 @@ export class Game {
     this.controller.feeding = result.feeding || tribe.feeding;
     this.feedPrompt = tribe.feedPrompt ?? result.feedPrompt ?? "";
     this.tribePanel = tribe.panel ?? "";
+    if (tribe.panel) this.tutorial.state.sawTribe = true;
     if (tribe.playerDamage > 0) {
       this.controller.takeDamage(tribe.playerDamage, tribe.rite ? "Ward" : "Spear");
       this.audio.play("hurt");
@@ -580,6 +625,7 @@ export class Game {
       this.controller.feed(tribe.fedBlood);
       this.progress.addXp(28);
       this.ages.addDeed(2);
+      this.tutorial.state.fed = true;
       this.audio.play("feed");
     }
     if (tribe.hit) {
@@ -599,6 +645,7 @@ export class Game {
       this.controller.feed(result.fedBlood);
       this.progress.addXp(28);
       if (result.fedKind === "proto") this.ages.addDeed(2);
+      this.tutorial.state.fed = true;
       this.audio.play("feed");
     } else if (result.cue === "hit") this.audio.play("hit");
     if (result.hit) {
@@ -610,6 +657,7 @@ export class Game {
       this.progress.addXp(16);
       if (kind === "wolf" || kind === "bear") {
         this.ages.addDeed(1);
+        this.tutorial.state.hunted = true;
         this.tribes.noteBeastKilled(this.controller.position.x, this.controller.position.z);
       }
     }
@@ -887,6 +935,7 @@ export class Game {
     this.follow.pitch = 0.28;
     if (this.controller) this.follow.snap(this.controller.position, this.controller.lookHeight());
     this.enterPlay();
+    this.beginTutorialAfterIntro();
     this.saveGame();
   }
 
@@ -896,6 +945,8 @@ export class Game {
     this.progress.reset();
     this.wildlife.reset();
     this.ages.reset();
+    this.tutorial.reset();
+    this.lastLevel = 1;
     this.tribes.reset(undefined, this.ages.current(), this.ages.index());
     this.campLife.reset(this.tribes.camps());
     this.hideBrokenTents();
@@ -916,8 +967,10 @@ export class Game {
       powers: save.progress.powers,
       explored: save.progress.explored,
     });
+    this.lastLevel = this.progress.level;
     this.wildlife.reset();
     this.ages.reset(save.ages);
+    this.tutorial.reset(save.tutorial);
     this.tribes.reset(
       save.tribes.map((tribe) => ({
         ...tribe,
@@ -978,7 +1031,6 @@ export class Game {
     this.hud.setVisible(true);
     this.hud.showMenuHints();
     this.canvas.focus();
-    this.input.requestPointerLock();
   }
 
   private toggleGameMenu(): void {
@@ -989,6 +1041,7 @@ export class Game {
       return;
     }
     this.inventory.setOpen(true, "inventory");
+    this.tutorial.state.menuOpened = true;
     this.input.exitPointerLock();
   }
 
@@ -998,7 +1051,7 @@ export class Game {
     this.input.setLookEnabled(false);
     this.input.exitPointerLock();
     this.menuNav.reset(this.pause.root);
-    this.pause.setEra(`${this.ages.current().name} · Day ${Math.floor(this.ages.daysPassed) + 1}`);
+    this.pause.setEra(`${formatYear(this.ages.year)} · ${this.ages.current().name} · Day ${Math.floor(this.ages.daysPassed) + 1}`);
     this.pause.setVisible(true);
     this.hud.setVisible(false);
   }
@@ -1041,9 +1094,127 @@ export class Game {
       tribes: this.tribes.toSave(),
       ages: this.ages.toSave(),
       camp: this.campLife.toSave(),
+      tutorial: this.tutorial.toSave(),
     };
     writeSave(save);
     if (this.mode === "paused") this.pause.showSaved();
+  }
+
+  private buildPainting(): void {
+    const cave = CAVES[0]!;
+    const point = cavePoint(cave, 0, 6.2);
+    const group = new THREE.Group();
+    const wall = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.6, 1.1),
+      new THREE.MeshStandardMaterial({ color: 0x3a2a22, roughness: 0.95 }),
+    );
+    group.add(wall);
+    const marks: [number, number, number, number][] = [
+      [-0.32, 0.18, 0.22, 0.08],
+      [-0.08, 0.06, 0.18, 0.07],
+      [0.18, 0.16, 0.16, 0.06],
+      [-0.22, -0.16, 0.14, 0.2],
+      [0.08, -0.18, 0.12, 0.18],
+      [0.28, -0.12, 0.1, 0.16],
+    ];
+    for (const [x, y, w, h] of marks) {
+      const mark = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshStandardMaterial({ color: 0x6a4a32, roughness: 0.92 }),
+      );
+      mark.position.set(x, y, 0.02);
+      group.add(mark);
+    }
+    group.position.set(point.x, cave.floorY + 1.3, point.z);
+    group.rotation.y = Math.atan2(cave.dirX, cave.dirZ);
+    this.painting = group;
+    this.paintingAt = { x: point.x, z: point.z };
+    this.worldScene.add(group);
+  }
+
+  private nearPainting(): boolean {
+    if (!this.controller || !this.painting) return false;
+    return Math.hypot(this.controller.position.x - this.paintingAt.x, this.controller.position.z - this.paintingAt.z) < 2.6;
+  }
+
+  private beginTutorialAfterIntro(): void {
+    this.tutorial.reset();
+    this.enterChapter(0, true);
+  }
+
+  private enterChapter(chapter: number, showCard: boolean): void {
+    const index = Math.max(0, Math.min(CHAPTERS.length - 1, Math.floor(chapter)));
+    this.tutorial.beginChapter(index);
+    const def = CHAPTERS[index]!;
+    this.ages.setYear(def.year);
+    const spot = CHAPTER_START[index] ?? CHAPTER_START[0]!;
+    this.placePlayer(spot.x, spot.z);
+    this.chapterStart = { x: spot.x, z: spot.z };
+    this.syncWorldYear();
+    if (index >= CHAPTERS.length - 1) {
+      this.tutorial.state.done = true;
+      this.ages.setYear(yearForLevel(this.progress.level));
+      this.syncWorldYear();
+    }
+    if (showCard && this.mode === "playing") this.openChapterCard(def.name, def.date);
+    else this.checkEra();
+  }
+
+  private tickTutorial(): void {
+    if (this.tutorial.state.done || !this.controller) return;
+    const moved = Math.hypot(this.controller.position.x - this.chapterStart.x, this.controller.position.z - this.chapterStart.z);
+    if (moved > 3.2) this.tutorial.state.moved = true;
+    if (this.controller.crouching) this.tutorial.state.crouched = true;
+    if (this.inventory.open) this.tutorial.state.menuOpened = true;
+    if (this.tutorial.chapterComplete()) this.advanceChapter();
+  }
+
+  private advanceChapter(): void {
+    if (this.tutorial.state.done) return;
+    const next = this.tutorial.state.chapter + 1;
+    if (next >= CHAPTERS.length - 1) {
+      this.finishTutorial();
+      return;
+    }
+    this.enterChapter(next, true);
+  }
+
+  private finishTutorial(): void {
+    this.tutorial.state.chapter = CHAPTERS.length - 1;
+    this.tutorial.state.done = true;
+    this.enterChapter(CHAPTERS.length - 1, true);
+  }
+
+  private placePlayer(x: number, z: number): void {
+    if (!this.controller) return;
+    this.controller.reset(x, 0, z, this.controller.facing, this.controller.health, this.controller.blood);
+    this.world.update(x, z);
+    this.follow.snap(this.controller.position, this.controller.lookHeight());
+  }
+
+  private syncWorldYear(): void {
+    if (this.tutorial.state.done) {
+      const year = yearForLevel(this.progress.level);
+      if (year !== this.ages.year || this.progress.level !== this.lastLevel) {
+        this.ages.setYear(year);
+        if (this.progress.level > this.lastLevel) {
+          this.progress.show(`${formatYear(year)}.`);
+        }
+        this.lastLevel = this.progress.level;
+      }
+    }
+  }
+
+  private openChapterCard(title: string, date: string): void {
+    if (this.mode !== "playing") return;
+    this.chapterCard = true;
+    this.mode = "era";
+    this.inventory.setOpen(false);
+    this.input.setLookEnabled(false);
+    this.input.exitPointerLock();
+    this.hud.setVisible(false);
+    this.eraCard.showText(title, date);
+    this.menuNav.reset(this.eraCard.root);
   }
 
   private checkEra(): void {
@@ -1067,6 +1238,7 @@ export class Game {
   private openEraCard(): void {
     if (this.mode !== "playing") return;
     this.mode = "era";
+    this.inventory.setOpen(false);
     this.input.setLookEnabled(false);
     this.input.exitPointerLock();
     this.hud.setVisible(false);
@@ -1076,12 +1248,16 @@ export class Game {
 
   private closeEraCard(): void {
     if (this.mode !== "era") return;
-    this.ages.markSeen();
+    const chapterCard = this.chapterCard;
+    if (!chapterCard) this.ages.markSeen();
+    this.chapterCard = false;
     this.mode = "playing";
     this.eraCard.setVisible(false);
     this.hud.setVisible(true);
     this.input.setLookEnabled(true);
-    this.input.requestPointerLock();
+    if (chapterCard) this.checkEra();
+    else if (this.ages.needsCard()) this.openEraCard();
+    if (this.mode === "playing") this.input.requestPointerLock();
   }
 
   private applyPreview(appearance: CharacterAppearance): void {

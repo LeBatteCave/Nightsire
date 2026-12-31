@@ -1,7 +1,8 @@
 import type { PlayerSave, SaveGame } from "../core/types";
+import { yearForEra } from "../ages/YearCurve";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -51,6 +52,7 @@ export function loadSave(): SaveGame | null {
       tribes: sanitizeTribes(migrated.tribes),
       ages: sanitizeAges(migrated.ages),
       camp: sanitizeCamp(migrated.camp),
+      tutorial: sanitizeTutorial(migrated.tutorial),
     };
     if (upgraded) writeSave(save);
     return save;
@@ -67,10 +69,11 @@ export function writeSave(save: SaveGame): void {
     character: sanitizeAppearance(save.character),
     timeOfDay: isFiniteNumber(save.timeOfDay) ? save.timeOfDay : 0.04,
     progress: sanitizeProgress(save.progress),
-      tribes: sanitizeTribes(save.tribes),
-      ages: sanitizeAges(save.ages),
-      camp: sanitizeCamp(save.camp),
-    };
+    tribes: sanitizeTribes(save.tribes),
+    ages: sanitizeAges(save.ages),
+    camp: sanitizeCamp(save.camp),
+    tutorial: sanitizeTutorial(save.tutorial),
+  };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
 }
 
@@ -117,6 +120,22 @@ function sanitizeAges(ages: SaveGame["ages"] | undefined): SaveGame["ages"] {
     daysPassed: isFiniteNumber(ages?.daysPassed) ? Math.max(0, ages.daysPassed) : 0,
     deeds: isFiniteNumber(ages?.deeds) ? Math.max(0, ages.deeds) : 0,
     seenEra: typeof ages?.seenEra === "string" ? ages.seenEra : "dawn",
+    year: isFiniteNumber(ages?.year) ? ages.year : yearForEra(typeof ages?.eraId === "string" ? ages.eraId : "dawn"),
+  };
+}
+
+function sanitizeTutorial(tutorial: SaveGame["tutorial"] | undefined): NonNullable<SaveGame["tutorial"]> {
+  return {
+    chapter: isFiniteNumber(tutorial?.chapter) ? Math.max(0, Math.floor(tutorial.chapter)) : 4,
+    done: tutorial?.done !== false,
+    moved: tutorial?.moved === true,
+    crouched: tutorial?.crouched === true,
+    fed: tutorial?.fed === true,
+    looted: tutorial?.looted === true,
+    menuOpened: tutorial?.menuOpened === true,
+    sawTribe: tutorial?.sawTribe === true,
+    hunted: tutorial?.hunted === true,
+    painting: tutorial?.painting === true,
   };
 }
 
@@ -137,7 +156,7 @@ function sanitizeCamp(camp: SaveGame["camp"] | undefined): NonNullable<SaveGame[
 
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
   const ages = { eraId: "dawn", daysPassed: 0, deeds: 0, seenEra: "dawn" };
-  if (parsed.version === 10 || parsed.version === 9 || parsed.version === 8) {
+  if (parsed.version === 11 || parsed.version === 10 || parsed.version === 9 || parsed.version === 8) {
     return {
       ...parsed,
       version: SAVE_VERSION,

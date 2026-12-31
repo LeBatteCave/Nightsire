@@ -1,3 +1,5 @@
+import { eraIdForYear } from "./YearCurve";
+
 export type Myth = "none" | "god" | "demon" | "spirit";
 export type ShelterStyle = "tents" | "huts" | "village";
 export type ToolStyle = "stone" | "spear" | "fine";
@@ -55,6 +57,7 @@ export interface AgesSave {
   daysPassed: number;
   deeds: number;
   seenEra: string;
+  year?: number;
 }
 
 /** Add a later age by appending to this list. Camps use fromEra as the index here. */
@@ -174,16 +177,22 @@ export class Ages {
   daysPassed = 0;
   deeds = 0;
   seenEra = ERAS[0]!.id;
+  year = -297974;
 
   reset(save?: AgesSave): void {
     this.eraId = save?.eraId && ERAS.some((era) => era.id === save.eraId) ? save.eraId : ERAS[0]!.id;
     this.daysPassed = save && Number.isFinite(save.daysPassed) ? Math.max(0, save.daysPassed) : 0;
     this.deeds = save && Number.isFinite(save.deeds) ? Math.max(0, save.deeds) : 0;
     this.seenEra = save?.seenEra && ERAS.some((era) => era.id === save.seenEra) ? save.seenEra : this.eraId;
+    this.year = save && Number.isFinite(save.year) ? save.year! : -297974;
   }
 
   toSave(): AgesSave {
-    return { eraId: this.eraId, daysPassed: this.daysPassed, deeds: this.deeds, seenEra: this.seenEra };
+    return { eraId: this.eraId, daysPassed: this.daysPassed, deeds: this.deeds, seenEra: this.seenEra, year: this.year };
+  }
+
+  setYear(year: number): void {
+    if (Number.isFinite(year)) this.year = year;
   }
 
   addDeed(amount = 1): void {
@@ -202,9 +211,12 @@ export class Ages {
     if (amount > 0) this.daysPassed += amount;
   }
 
-  /** Returns the new era when time and deeds carry the world forward. */
+  /** Returns the next era when the world year has moved past it. */
   consider(): EraDef | null {
-    const next = nextEra(this.daysPassed, this.deeds, this.eraId);
+    const wanted = eraIndex(eraIdForYear(this.year));
+    const current = eraIndex(this.eraId);
+    if (wanted <= current) return null;
+    const next = ERAS[current + 1];
     if (!next) return null;
     this.eraId = next.id;
     return next;
