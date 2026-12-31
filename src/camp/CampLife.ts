@@ -66,13 +66,27 @@ export interface CampSave {
   looted: string[];
   picked: string[];
   built: { id: ItemId; x: number; z: number }[];
+  destroyed: string[];
+  drops: { id: string; item: ItemId; x: number; z: number }[];
 }
 
 interface Tent {
   id: string;
+  campId: string;
+  index: number;
   x: number;
   z: number;
   loot: ItemId[];
+  hits: number;
+  destroyed: boolean;
+}
+
+interface Drop {
+  id: string;
+  item: ItemId;
+  x: number;
+  z: number;
+  mesh: THREE.Mesh;
 }
 
 interface Stone {
@@ -110,8 +124,10 @@ export class CampLife {
   inventory: Partial<Record<ItemId, number>> = {};
   private tents: Tent[] = [];
   private stones: Stone[] = [];
+  private drops: Drop[] = [];
   private looted = new Set<string>();
   private picked = new Set<string>();
+  private destroyed = new Set<string>();
   private built: { id: ItemId; x: number; z: number }[] = [];
   prompt = "";
 
@@ -119,23 +135,35 @@ export class CampLife {
     this.group.name = "camp-life";
   }
 
-  reset(camps: { id: string; x: number; z: number; population: number }[], saved?: CampSave): void {
+  reset(camps: { id: string; x: number; z: number; population: number; shelterRadius?: number }[], saved?: CampSave): void {
     this.clear();
     this.inventory = { ...(saved?.inventory ?? {}) };
     this.looted = new Set(saved?.looted ?? []);
     this.picked = new Set(saved?.picked ?? []);
+    this.destroyed = new Set(saved?.destroyed ?? []);
     this.built = [...(saved?.built ?? [])];
     for (const camp of camps) {
       const tents = tentCount(camp.population);
+      const radius = camp.shelterRadius ?? 3.1;
       for (let i = 0; i < tents; i += 1) {
-        const angle = (i / tents) * Math.PI * 2 + 0.4;
-        const x = camp.x + Math.cos(angle) * 3.1;
-        const z = camp.z + Math.sin(angle) * 3.1;
+        const angle = (i / tents) * Math.PI * 2;
+        const x = camp.x + Math.cos(angle) * radius;
+        const z = camp.z + Math.sin(angle) * radius;
         const id = `${camp.id}:${i}`;
-        this.tents.push({ id, x, z, loot: this.looted.has(id) ? [] : rollLoot(id) });
+        this.tents.push({
+          id,
+          campId: camp.id,
+          index: i,
+          x,
+          z,
+          loot: this.looted.has(id) || this.destroyed.has(id) ? [] : rollLoot(id),
+          hits: 0,
+          destroyed: this.destroyed.has(id),
+        });
       }
     }
     this.spawnStones();
+    for (const drop of saved?.drops ?? []) this.placeDrop(drop.id, drop.item, drop.x, drop.z);
     for (const item of this.built) this.placeBuilt(item.id, item.x, item.z);
   }
 
@@ -145,7 +173,17 @@ export class CampLife {
       looted: [...this.looted],
       picked: [...this.picked],
       built: this.built.map((item) => ({ ...item })),
+      destroyed: [...this.destroyed],
+      drops: this.drops.map((drop) => ({ id: drop.id, item: drop.item, x: drop.x, z: drop.z })),
     };
+  }
+
+  destroyedTents(): { campId: string; index: number }[] {
+    return this.tents.filter((tent) => tent.destroyed).map((tent) => ({ campId: tent.campId, index: tent.index }));
+  }
+
+  tentSummary(): { id: string; x: number; z: number; hits: number; destroyed: boolean; loot: number }[] {
+    return this.tents.map((tent) => ({ id: tent.id, x: tent.x, z: tent.z, hits: tent.hits, destroyed: tent.destroyed, loot: tent.loot.length }));
   }
 
   count(id: ItemId): number {
@@ -174,7 +212,17 @@ export class CampLife {
         return "Picked up a stone.";
       }
     }
+    for (const drop of this.drops) {
+      if (this.picked.has(drop.id)) continue;
+      if (Math.hypot(drop.x - x, drop.z - z) < 1.8) {
+        this.picked.add(drop.id);
+        drop.mesh.visible = false;
+        this.add(drop.item);
+        return `Picked up ${ITEM_NAMES[drop.item].toLowerCase()}.`;
+      }
+    }
     for (const tent of this.tents) {
+      if (tent.destroyed) continue;
       if (Math.hypot(tent.x - x, tent.z - z) > 2.2) continue;
       if (this.looted.has(tent.id) || tent.loot.length === 0) {
         this.looted.add(tent.id);
@@ -189,12 +237,45 @@ export class CampLife {
     return "";
   }
 
+  /** Claw a nearby tent. Four hits break it and spill whatever it still holds. */
+  strike(x: number, z: number): { hit: boolean; destroyed: boolean; campId: string; message: string } {
+    let best: Tent | null = null;
+    let bestDist = 2.6;
+    for (const tent of this.tents) {
+      if (tent.destroyed) continue;
+      const dist = Math.hypot(tent.x - x, tent.z - z);
+      if (dist < bestDist) {
+        best = tent;
+        bestDist = dist;
+      }
+    }
+    if (!best) return { hit: false, destroyed: false, campId: "", message: "" };
+    best.hits += 1;
+    if (best.hits < 4) return { hit: true, destroyed: false, campId: best.campId, message: "The tent shakes." };
+    best.destroyed = true;
+    this.destroyed.add(best.id);
+    const spilled = this.looted.has(best.id) ? [] : [...best.loot];
+    best.loot = [];
+    this.looted.add(best.id);
+    spilled.forEach((item, index) => {
+      const angle = index * 1.7 + 0.4;
+      this.placeDrop(`${best!.id}:drop:${index}`, item, best!.x + Math.cos(angle) * 0.8, best!.z + Math.sin(angle) * 0.8);
+    });
+    const lootText = spilled.length ? ` ${spilled.map((item) => ITEM_NAMES[item]).join(", ")} fell out.` : "";
+    return { hit: true, destroyed: true, campId: best.campId, message: `The tent collapses.${lootText}` };
+  }
+
   hint(x: number, z: number): string {
     for (const stone of this.stones) {
       if (!this.picked.has(stone.id) && Math.hypot(stone.x - x, stone.z - z) < 1.8) return "Press G to pick up the stone";
     }
+    for (const drop of this.drops) {
+      if (!this.picked.has(drop.id) && Math.hypot(drop.x - x, drop.z - z) < 1.8) {
+        return `Press G to pick up the ${ITEM_NAMES[drop.item].toLowerCase()}`;
+      }
+    }
     for (const tent of this.tents) {
-      if (Math.hypot(tent.x - x, tent.z - z) < 2.2) return "Press G to search the tent";
+      if (!tent.destroyed && Math.hypot(tent.x - x, tent.z - z) < 2.2) return "Press G to search the tent. F claws it.";
     }
     return "";
   }
@@ -292,9 +373,22 @@ export class CampLife {
     }
   }
 
+  private placeDrop(id: string, item: ItemId, x: number, z: number): void {
+    if (this.picked.has(id)) return;
+    const mesh = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.14, 0),
+      new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.88 }),
+    );
+    mesh.position.set(x, terrainHeight(x, z) + 0.12, z);
+    mesh.castShadow = true;
+    this.group.add(mesh);
+    this.drops.push({ id, item, x, z, mesh });
+  }
+
   private clear(): void {
     for (const child of [...this.group.children]) this.group.remove(child);
     this.tents = [];
     this.stones = [];
+    this.drops = [];
   }
 }

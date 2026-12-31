@@ -257,6 +257,11 @@ export class Game {
         if (!recipe) return "Unknown recipe.";
         return this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
       },
+      tents: () => this.campLife.tentSummary(),
+      strikeTent: () => {
+        if (!this.controller) return null;
+        return this.campLife.strike(this.controller.position.x, this.controller.position.z);
+      },
     };
     (window as unknown as { nightsire: typeof api }).nightsire = api;
   }
@@ -543,6 +548,15 @@ export class Game {
       state.feed && !result.feeding && result.fedBlood <= 0,
     );
     if (state.attack || state.feed) this.tribes.noteSeen(this.controller.position.x, this.controller.position.z);
+    if (state.attack && !result.hit && !tribe.hit) {
+      const strike = this.campLife.strike(this.controller.position.x, this.controller.position.z);
+      if (strike.hit) {
+        this.progress.show(strike.message);
+        if (strike.destroyed) this.hideBrokenTents();
+        const woke = this.tribes.wakeFromNoise(this.controller.position.x, this.controller.position.z);
+        if (woke) this.progress.show(woke);
+      }
+    }
     this.controller.feeding = result.feeding || tribe.feeding;
     this.feedPrompt = tribe.feedPrompt ?? result.feedPrompt ?? "";
     this.tribePanel = tribe.panel ?? "";
@@ -601,6 +615,10 @@ export class Game {
     if (this.controller.damageCause) this.causeTimer = 2.2;
     this.causeTimer = Math.max(0, this.causeTimer - dt);
     if (this.controller.health <= 0) this.revive();
+  }
+
+  private hideBrokenTents(): void {
+    for (const tent of this.campLife.destroyedTents()) this.tribes.hideTent(tent.campId, tent.index);
   }
 
   private revive(): void {
@@ -870,6 +888,7 @@ export class Game {
     this.ages.reset();
     this.tribes.reset(undefined, this.ages.current(), this.ages.index());
     this.campLife.reset(this.tribes.camps());
+    this.hideBrokenTents();
     this.vampireHold = 0;
     this.spawnPlayer(CRYSTAL_SPAWN.x, 0, CRYSTAL_SPAWN.z, Math.atan2(-CRYSTAL_SPAWN.x, -CRYSTAL_SPAWN.z), 100, 100);
     this.startIntro();
@@ -898,6 +917,7 @@ export class Game {
       this.ages.index(),
     );
     this.campLife.reset(this.tribes.camps(), save.camp as never);
+    this.hideBrokenTents();
     this.vampireHold = 0;
     this.spawnPlayer(
       save.player.x,
@@ -1010,6 +1030,7 @@ export class Game {
       if (!next) break;
       this.tribes.applyEra(next, this.ages.index(), this.tribes.toSave());
       this.campLife.reset(this.tribes.camps(), this.campLife.toSave());
+      this.hideBrokenTents();
       changed = true;
     }
     if (!changed) {

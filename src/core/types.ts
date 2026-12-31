@@ -68,6 +68,8 @@ export interface SaveGame {
     looted: string[];
     picked: string[];
     built: { id: string; x: number; z: number }[];
+    destroyed?: string[];
+    drops?: { id: string; item: string; x: number; z: number }[];
   };
 }
 
