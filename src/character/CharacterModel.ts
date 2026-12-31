@@ -23,9 +23,9 @@ const BUILDS: Record<CharacterAppearance["bodyBuild"], BodyScale> = {
 function std(color: number, extras: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.72,
-    metalness: 0.04,
-    flatShading: true,
+    roughness: 0.58,
+    metalness: 0.02,
+    flatShading: false,
     ...extras,
   });
 }
@@ -120,8 +120,8 @@ export class CharacterModel {
   update(dt: number, anim: AnimState): void {
     this.time += dt;
     const moving = anim.speed > 0.15 && anim.grounded;
-    const cadence = anim.running ? 11 : 7.2;
-    const stride = moving ? Math.min(0.7, 0.25 + anim.speed * 0.08) : 0;
+    const cadence = moving ? Math.max(6.5, anim.speed * 1.55) : 0;
+    const stride = moving ? Math.min(0.85, 0.22 + anim.speed * 0.07) : 0;
     const swing = Math.sin(this.time * cadence) * stride;
     this.leftLeg.rotation.x = swing;
     this.rightLeg.rotation.x = -swing;
@@ -167,7 +167,7 @@ export class CharacterModel {
     }[face];
 
     const skull = mesh(
-      new THREE.SphereGeometry(0.2, 8, 7),
+      new THREE.SphereGeometry(0.2, 16, 12),
       skinMat,
     );
     skull.scale.set(faceScale.x, faceScale.y, faceScale.z);
@@ -284,7 +284,7 @@ export class CharacterModel {
     const arm = new THREE.Group();
     arm.position.set(side * 0.32 * scale.width, hipY + 0.62 * scale.height, 0);
     const upper = mesh(
-      new THREE.CylinderGeometry(0.055 * scale.limb, 0.06 * scale.limb, 0.32, 6),
+      new THREE.CylinderGeometry(0.055 * scale.limb, 0.06 * scale.limb, 0.32, 10),
       cloth,
       0,
       -0.16,
@@ -311,7 +311,7 @@ export class CharacterModel {
     const leg = new THREE.Group();
     leg.position.set(side * 0.12 * scale.width, 0.92 * scale.height, 0);
     const thigh = mesh(
-      new THREE.CylinderGeometry(0.07 * scale.limb, 0.075 * scale.limb, 0.42, 6),
+      new THREE.CylinderGeometry(0.07 * scale.limb, 0.075 * scale.limb, 0.42, 10),
       cloth,
       0,
       -0.22,

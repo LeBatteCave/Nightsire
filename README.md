@@ -49,6 +49,8 @@ The land is larger than the first test map: hills, valleys, cliffs, forests, riv
 
 Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position and time of day. Older saves are upgraded automatically.
 
+The pause menu also has a Graphics setting: Low, Medium, or High. Medium is the default. The choice is remembered in this browser.
+
 ## Project layout
 
 - `src/game` — game flow

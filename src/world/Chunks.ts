@@ -10,6 +10,7 @@ import {
   WORLD_HALF,
 } from "./Height";
 import { fbm } from "./noise";
+import { worldTextures } from "./Textures";
 
 export interface Collider {
   x: number;
@@ -81,13 +82,15 @@ function buildTerrain(cx: number, cz: number, lod: number): THREE.Mesh {
 
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
+  const textures = worldTextures();
   const mesh = new THREE.Mesh(
     geometry,
     new THREE.MeshStandardMaterial({
+      map: textures.grass,
       vertexColors: true,
-      roughness: 0.96,
+      roughness: 0.92,
       metalness: 0.02,
-      flatShading: true,
+      flatShading: false,
     }),
   );
   mesh.position.set(originX, 0, originZ);
@@ -95,7 +98,23 @@ function buildTerrain(cx: number, cz: number, lod: number): THREE.Mesh {
   return mesh;
 }
 
-function addProps(chunk: Chunk, lod: number): void {
+function addSway(material: THREE.MeshStandardMaterial, amount: number): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = { value: 0 };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uTime;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+         float sway = sin(uTime * 1.4 + transformed.x * 0.15 + transformed.z * 0.12) * ${amount.toFixed(3)};
+         transformed.x += sway;
+         transformed.z += sway * 0.6;`,
+      );
+    material.userData.shader = shader;
+  };
+}
+
+function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: THREE.MeshStandardMaterial[]): void {
   if (lod > 1) return;
   const originX = chunk.cx * CHUNK_SIZE;
   const originZ = chunk.cz * CHUNK_SIZE;
@@ -103,7 +122,9 @@ function addProps(chunk: Chunk, lod: number): void {
   const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 3.0, 5);
   const rockGeo = new THREE.DodecahedronGeometry(0.7, 0);
   const bushGeo = new THREE.SphereGeometry(0.45, 5, 4);
-  const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2a4030, roughness: 0.9, flatShading: true });
+  const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2f4a34, roughness: 0.86, flatShading: false });
+  addSway(foliageMat, 0.08);
+  swayMaterials.push(foliageMat);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a281c, roughness: 0.95, flatShading: true });
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 0.92, flatShading: true });
   const bushMat = new THREE.MeshStandardMaterial({ color: 0x314636, roughness: 0.9, flatShading: true });
@@ -169,6 +190,35 @@ function addProps(chunk: Chunk, lod: number): void {
   rocks.computeBoundingSphere();
   chunk.group.add(rocks);
 
+  if (lod === 0 && grassCount > 0) {
+    const grassGeo = new THREE.ConeGeometry(0.08, 0.55, 3);
+    grassGeo.translate(0, 0.27, 0);
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x4d6a38, roughness: 0.9 });
+    addSway(grassMat, 0.12);
+    swayMaterials.push(grassMat);
+    const grass = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
+    const originX = chunk.cx * CHUNK_SIZE;
+    const originZ = chunk.cz * CHUNK_SIZE;
+    const dummyGrass = new THREE.Object3D();
+    let placed = 0;
+    for (let i = 0; i < grassCount; i += 1) {
+      const seed = chunk.cx * 4243 + chunk.cz * 9173 + i * 19;
+      const x = originX + (seeded(seed) - 0.5) * (CHUNK_SIZE - 2);
+      const z = originZ + (seeded(seed + 4) - 0.5) * (CHUNK_SIZE - 2);
+      if (isWater(x, z) || terrainSlope(x, z) > 0.65) continue;
+      dummyGrass.position.set(x, terrainHeight(x, z), z);
+      dummyGrass.rotation.y = seeded(seed + 2) * 6;
+      dummyGrass.scale.setScalar(0.7 + seeded(seed + 6) * 0.8);
+      dummyGrass.updateMatrix();
+      grass.setMatrixAt(placed, dummyGrass.matrix);
+      placed += 1;
+    }
+    grass.count = placed;
+    grass.instanceMatrix.needsUpdate = true;
+    grass.computeBoundingSphere();
+    chunk.group.add(grass);
+  }
+
   if (lod === 0) {
     const bushes = new THREE.InstancedMesh(bushGeo, bushMat, 12);
     let bushesPlaced = 0;
@@ -197,18 +247,23 @@ export class ChunkWorld {
   private readonly water: THREE.Mesh;
   private lastCX = 9999;
   private lastCZ = 9999;
+  private grassCount = 40;
+  private windTime = 0;
+  private readonly swayMaterials: THREE.MeshStandardMaterial[] = [];
 
   constructor() {
     this.group.name = "chunk-world";
     this.water = new THREE.Mesh(
       new THREE.PlaneGeometry(CHUNK_SIZE * (LOAD_RADIUS * 2 + 2), CHUNK_SIZE * (LOAD_RADIUS * 2 + 2)),
       new THREE.MeshStandardMaterial({
-        color: 0x1c3a48,
-        roughness: 0.18,
-        metalness: 0.15,
+        color: 0x1a4254,
+        roughness: 0.12,
+        metalness: 0.35,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
         depthWrite: false,
+        normalMap: worldTextures().water,
+        normalScale: new THREE.Vector2(0.45, 0.45),
       }),
     );
     this.water.rotation.x = -Math.PI / 2;
@@ -218,6 +273,24 @@ export class ChunkWorld {
 
     for (const cave of CAVES) {
       this.group.add(createCaveMesh(cave));
+    }
+  }
+
+  setGrassCount(count: number): void {
+    this.grassCount = count;
+    this.lastCX = 9999;
+  }
+
+  tick(dt: number): void {
+    this.windTime += dt;
+    const water = this.water.material;
+    if (water instanceof THREE.MeshStandardMaterial && water.normalMap) {
+      water.normalMap.offset.x += dt * 0.03;
+      water.normalMap.offset.y += dt * 0.02;
+    }
+    for (const material of this.swayMaterials) {
+      const shader = material.userData.shader as { uniforms: { uTime: { value: number } } } | undefined;
+      if (shader) shader.uniforms.uTime.value = this.windTime;
     }
   }
 
@@ -285,7 +358,7 @@ export class ChunkWorld {
     const group = new THREE.Group();
     const chunk: Chunk = { key: chunkKey(cx, cz), cx, cz, group, colliders: [], trees: [], lod };
     group.add(buildTerrain(cx, cz, lod));
-    addProps(chunk, lod);
+    addProps(chunk, lod, this.grassCount, this.swayMaterials);
     this.group.add(group);
     return chunk;
   }

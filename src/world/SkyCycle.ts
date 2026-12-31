@@ -21,6 +21,7 @@ export class SkyCycle {
   private readonly sun: THREE.Mesh;
   private readonly moon: THREE.Mesh;
   private readonly stars: THREE.Points;
+  private readonly clouds = new THREE.Group();
   private readonly sunLight: THREE.DirectionalLight;
   private readonly hemi: THREE.HemisphereLight;
   private readonly sunDir = new THREE.Vector3();
@@ -61,6 +62,21 @@ export class SkyCycle {
       new THREE.PointsMaterial({ color: 0xc9d0dc, size: 0.55, sizeAttenuation: true, transparent: true }),
     );
     this.group.add(this.stars);
+
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xd5dbe6,
+      transparent: true,
+      opacity: 0.28,
+      roughness: 1,
+      depthWrite: false,
+    });
+    for (let i = 0; i < 8; i += 1) {
+      const cloud = new THREE.Mesh(new THREE.SphereGeometry(8 + seeded(i + 3) * 6, 8, 6), cloudMat);
+      cloud.scale.set(1.8, 0.35, 1.1);
+      cloud.position.set((seeded(i + 8) - 0.5) * 160, 38 + seeded(i + 11) * 10, (seeded(i + 15) - 0.5) * 160);
+      this.clouds.add(cloud);
+    }
+    this.group.add(this.clouds);
     scene.add(this.group);
   }
 
@@ -76,6 +92,7 @@ export class SkyCycle {
     this.sunDir.set(Math.cos(azimuth), elevation, 0.28).normalize();
 
     this.group.position.copy(focus);
+    this.clouds.rotation.y += 0.0008;
     this.sun.position.copy(this.sunDir).multiplyScalar(150);
     this.moon.position.copy(this.sunDir).multiplyScalar(-150);
     this.sun.visible = elevation > -0.08;
@@ -99,11 +116,11 @@ export class SkyCycle {
     this.sunLight.position.copy(focus).add(this.sunDir.clone().multiplyScalar(60));
     this.sunLight.target.position.copy(focus);
     this.sunLight.target.updateMatrixWorld();
-    this.sunLight.intensity = elevation > 0 ? 0.45 + day * 1.35 : 0.85;
+    this.sunLight.intensity = elevation > 0 ? 0.55 + day * 1.25 : 1.15;
     this.sunLight.color.set(elevation > 0.15 ? 0xfff1d2 : 0xffc08a);
     if (elevation <= 0) this.sunLight.color.set(0xc9d4ea);
 
-    this.hemi.intensity = 0.95 + day * 0.45;
+    this.hemi.intensity = 1.15 + day * 0.4;
     this.hemi.color.set(day > 0.2 ? 0xb9d4f0 : 0x8ea0c4);
     (this.stars.material as THREE.PointsMaterial).opacity = night;
 
