@@ -603,10 +603,10 @@ export class Game {
     if (state.attack && !result.hit && !tribe.hit) {
       const strike = this.campLife.strike(this.controller.position.x, this.controller.position.z);
       if (strike.hit) {
-        this.progress.show(strike.message);
         if (strike.destroyed) this.hideBrokenTents();
         const woke = this.tribes.wakeFromNoise(this.controller.position.x, this.controller.position.z);
         if (woke) this.progress.show(woke);
+        this.progress.show(strike.message);
       }
     }
     this.controller.feeding = result.feeding || tribe.feeding;

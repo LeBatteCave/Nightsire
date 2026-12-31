@@ -261,7 +261,7 @@ export class CampLife {
       const angle = index * 1.7 + 0.4;
       this.placeDrop(`${best!.id}:drop:${index}`, item, best!.x + Math.cos(angle) * 0.8, best!.z + Math.sin(angle) * 0.8);
     });
-    const lootText = spilled.length ? ` ${spilled.map((item) => ITEM_NAMES[item]).join(", ")} fell out.` : "";
+    const lootText = spilled.length ? ` ${spilled.map((item) => ITEM_NAMES[item]).join(", ")} fell out.` : " It was empty.";
     return { hit: true, destroyed: true, campId: best.campId, message: `The tent collapses.${lootText}` };
   }
 
@@ -376,10 +376,10 @@ export class CampLife {
   private placeDrop(id: string, item: ItemId, x: number, z: number): void {
     if (this.picked.has(id)) return;
     const mesh = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.14, 0),
-      new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.88 }),
+      new THREE.DodecahedronGeometry(0.28, 0),
+      new THREE.MeshStandardMaterial({ color: 0xc4a06a, roughness: 0.72, emissive: 0x3a2814, emissiveIntensity: 0.35 }),
     );
-    mesh.position.set(x, terrainHeight(x, z) + 0.12, z);
+    mesh.position.set(x, terrainHeight(x, z) + 0.22, z);
     mesh.castShadow = true;
     this.group.add(mesh);
     this.drops.push({ id, item, x, z, mesh });
