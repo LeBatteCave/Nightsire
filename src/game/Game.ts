@@ -4,16 +4,19 @@ import { CharacterController } from "../character/CharacterController";
 import { CharacterModel } from "../character/CharacterModel";
 import type { CharacterAppearance, GameMode, SaveGame } from "../core/types";
 import { cloneAppearance, DEFAULT_APPEARANCE } from "../data/appearance";
-import { KeyboardMouseInput } from "../input/Input";
+import { GamepadInput, type PadFrame } from "../input/Gamepad";
+import { KeyboardMouseInput, type ActionState } from "../input/Input";
 import { loadSave, SAVE_VERSION, writeSave } from "../save/SaveSystem";
 import { CharacterCreator } from "../ui/CharacterCreator";
 import { HUD } from "../ui/HUD";
 import { PauseMenu } from "../ui/PauseMenu";
+import { MenuNav } from "../ui/MenuNav";
 import { TitleScreen } from "../ui/TitleScreen";
 import { PostFX } from "../render/PostFX";
 import { loadQuality, QUALITY, saveQuality, type QualityLevel } from "../render/Quality";
 import { SPAWN, terrainHeight } from "../world/Height";
 import { SkyCycle, type SkyState } from "../world/SkyCycle";
+import { NEW_GAME_TIME, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
 import { World } from "../world/World";
 
@@ -25,6 +28,9 @@ export class Game {
   private readonly creatorCamera: THREE.PerspectiveCamera;
   private readonly follow: FollowCamera;
   private readonly input = new KeyboardMouseInput();
+  private readonly pad = new GamepadInput();
+  private readonly menuNav = new MenuNav();
+  private usingGamepad = false;
   private lastTime = performance.now();
   private mode: GameMode = "title";
   private appearance = cloneAppearance(DEFAULT_APPEARANCE);
@@ -214,11 +220,12 @@ export class Game {
 
   private bindEvents(): void {
     window.addEventListener("resize", () => this.onResize());
-    this.canvas.addEventListener("mousedown", () => {
-      if (this.mode === "playing") this.input.requestPointerLock();
-    });
-    this.canvas.addEventListener("pointerdown", (event) => {
+    window.addEventListener("pointerdown", (event) => {
       if (this.mode !== "creator") return;
+      if (event.button !== 0 && event.button !== 2) return;
+      if (event.target instanceof Element && event.target.closest("button, input, .creator-panel, .creator-header, .creator-actions")) {
+        return;
+      }
       this.draggingPreview = true;
       this.lastPointerX = event.clientX;
     });
@@ -226,10 +233,14 @@ export class Game {
       this.draggingPreview = false;
     });
     window.addEventListener("pointermove", (event) => {
-      if (!this.draggingPreview || this.mode !== "creator") return;
+      if (this.mode !== "creator") return;
+      const held = (event.buttons & 1) !== 0 || (event.buttons & 2) !== 0;
+      if (!this.draggingPreview && !held) return;
+      if (event.target instanceof Element && event.target.closest("button, input, .creator-panel")) return;
+      this.draggingPreview = true;
       const dx = event.clientX - this.lastPointerX;
       this.lastPointerX = event.clientX;
-      this.previewYaw += dx * 0.01;
+      if (dx !== 0) this.previewYaw += dx * 0.01;
     });
     document.addEventListener("pointerlockchange", () => {
       // Escape releases pointer lock in most browsers. Pause only if play was using lock.
@@ -243,9 +254,19 @@ export class Game {
     const now = performance.now();
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
+    const pad = this.pad.poll();
+    const pausedAtStart = this.mode === "paused";
+    if (pad.using) this.usingGamepad = true;
+    this.handleMenuPad(pad);
     if (this.mode === "title") this.updateTitle(dt);
-    if (this.mode === "creator") this.updateCreator(dt);
-    if (this.mode === "playing") this.updatePlaying(dt);
+    if (this.mode === "creator") this.updateCreator(dt, pad);
+    if (this.mode === "playing") this.updatePlaying(dt, pad);
+    else {
+      this.input.poll();
+      this.input.consumePause();
+      this.input.consumeJump();
+    }
+    if (pausedAtStart && this.mode === "paused" && pad.pausePressed) this.resume();
     this.fxTime += dt;
     this.world.tick(dt);
     if (this.mode === "paused") {
@@ -260,7 +281,7 @@ export class Game {
   private updateTitle(dt: number): void {
     this.titleTime += dt;
     this.world.update(0, 0);
-    this.sky.setTime(0.04);
+    this.sky.setTime(NEW_GAME_TIME);
     this.updateSky(0, false);
     const radius = 28;
     const angle = this.titleTime * 0.05;
@@ -269,20 +290,26 @@ export class Game {
     this.worldCamera.lookAt(0, 3, 0);
   }
 
-  private updateCreator(dt: number): void {
-    if (!this.draggingPreview) this.previewYaw += dt * 0.25;
+  private updateCreator(dt: number, pad: PadFrame): void {
+    if (pad.lookX !== 0) this.previewYaw += pad.lookX * dt * 2.2;
+    else if (!this.draggingPreview) this.previewYaw += dt * 0.25;
     this.previewModel.root.rotation.y = this.previewYaw;
     this.previewModel.update(dt, { speed: 0, grounded: true, crouching: false, running: false });
   }
 
-  private updatePlaying(dt: number): void {
-    if (this.input.consumePause()) {
+  private updatePlaying(dt: number, pad: PadFrame): void {
+    if (this.input.consumePause() || pad.pausePressed) {
       this.pauseGame();
       return;
     }
-    const state = this.input.poll();
-    const jump = this.input.consumeJump();
+    const state = this.mergePad(this.input.poll(), pad);
+    if (pad.using) this.usingGamepad = true;
+    else if (state.forward || state.back || state.left || state.right || state.lookX !== 0 || state.lookY !== 0) {
+      this.usingGamepad = false;
+    }
+    const jump = this.input.consumeJump() || pad.jumpPressed;
     this.follow.applyLook(state.lookX, state.lookY);
+    this.follow.applyLook(pad.lookX * 18, pad.lookY * 14);
     const keyLook = 420 * dt;
     if (state.turnLeft) this.follow.applyLook(-keyLook, 0);
     if (state.turnRight) this.follow.applyLook(keyLook, 0);
@@ -308,8 +335,47 @@ export class Game {
       state.looking,
       this.skyState?.label ?? "Night",
       this.shelterLabel(),
-      this.controller.burning,
+      SUNLIGHT_DAMAGE_ENABLED && this.controller.burning,
+      this.usingGamepad,
     );
+  }
+
+  private mergePad(state: ActionState, pad: PadFrame): ActionState {
+    if (!pad.connected) return state;
+    return {
+      ...state,
+      forward: state.forward || pad.moveY < -0.2,
+      back: state.back || pad.moveY > 0.2,
+      left: state.left || pad.moveX < -0.2,
+      right: state.right || pad.moveX > 0.2,
+      run: state.run || pad.run,
+      crouch: state.crouch || pad.crouch,
+      attack: state.attack || pad.attackPressed,
+      feed: state.feed || pad.feedPressed,
+      usingGamepad: pad.using,
+    };
+  }
+
+  private handleMenuPad(pad: PadFrame): void {
+    if (this.mode === "playing") {
+      this.menuNav.clear();
+      return;
+    }
+    const root =
+      this.mode === "title" ? this.title.root : this.mode === "creator" ? this.creator.root : this.mode === "paused" ? this.pause.root : null;
+    if (!root || root.hidden) return;
+    if (pad.navX !== 0 || pad.navY !== 0) {
+      this.usingGamepad = true;
+      this.menuNav.move(root, pad.navX, pad.navY);
+    }
+    if (pad.confirmPressed) {
+      this.usingGamepad = true;
+      this.menuNav.confirm(root);
+    }
+    if (pad.backPressed) {
+      if (this.mode === "creator") this.showTitle();
+      if (this.mode === "paused") this.resume();
+    }
   }
 
   private updateSky(dt: number, advance: boolean): void {
@@ -327,10 +393,15 @@ export class Game {
       this.skyState.sunElevation,
       this.world.treesNear(this.controller.position.x, this.controller.position.z),
     );
-    this.controller.applySun(dt, this.shelter === "sun");
+    const exposed = SUNLIGHT_DAMAGE_ENABLED && this.shelter === "sun";
+    this.controller.applySun(dt, exposed);
   }
 
   private shelterLabel(): string {
+    if (!SUNLIGHT_DAMAGE_ENABLED) {
+      if (this.shelter === "cave") return "Cave";
+      return this.skyState?.label ?? "Night";
+    }
     if (this.shelter === "sun") return "Direct sun";
     if (this.shelter === "cave") return "Cave shelter";
     if (this.shelter === "shade") return "Shade";
@@ -367,7 +438,9 @@ export class Game {
 
   private showTitle(): void {
     this.mode = "title";
+    this.input.setLookEnabled(false);
     this.input.exitPointerLock();
+    this.menuNav.reset(this.title.root);
     if (this.playerModel) this.playerModel.root.visible = false;
     this.title.setVisible(true, loadSave() !== null);
     this.creator.setVisible(false);
@@ -382,6 +455,7 @@ export class Game {
       if (!ok) return;
     }
     this.mode = "creator";
+    this.input.setLookEnabled(false);
     this.appearance = cloneAppearance(DEFAULT_APPEARANCE);
     this.creator.setAppearance(this.appearance);
     this.applyPreview(this.appearance);
@@ -393,7 +467,7 @@ export class Game {
 
   private beginNewGame(appearance: CharacterAppearance): void {
     this.appearance = cloneAppearance(appearance);
-    this.sky.setTime(0.04);
+    this.sky.setTime(NEW_GAME_TIME);
     this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
     this.follow.yaw = Math.PI;
     this.follow.pitch = 0.28;
@@ -441,6 +515,8 @@ export class Game {
 
   private enterPlay(): void {
     this.mode = "playing";
+    this.input.setLookEnabled(true);
+    this.menuNav.clear();
     if (this.playerModel) this.playerModel.root.visible = true;
     this.title.setVisible(false, false);
     this.creator.setVisible(false);
@@ -452,7 +528,9 @@ export class Game {
   private pauseGame(): void {
     if (this.mode !== "playing") return;
     this.mode = "paused";
+    this.input.setLookEnabled(false);
     this.input.exitPointerLock();
+    this.menuNav.reset(this.pause.root);
     this.pause.setVisible(true);
     this.hud.setVisible(false);
   }

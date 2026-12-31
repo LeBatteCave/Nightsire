@@ -26,7 +26,7 @@ export class TitleScreen {
     this.continueBtn.addEventListener("click", () => this.onContinue());
     actions.append(newBtn, this.continueBtn);
     panel.append(actions);
-    panel.append(el("p", "hint", "Keyboard and mouse · Best on a computer"));
+    panel.append(el("p", "hint", "Keyboard, mouse, or controller · Best on a computer"));
     this.root.append(panel);
     parent.append(this.root);
   }
