@@ -15,7 +15,8 @@ import { TitleScreen } from "../ui/TitleScreen";
 import { PostFX } from "../render/PostFX";
 import { loadQuality, QUALITY, saveQuality, type QualityLevel } from "../render/Quality";
 import { SPAWN, terrainHeight } from "../world/Height";
-import { DAY_LENGTH, SkyCycle, type SkyState } from "../world/SkyCycle";
+import { cycleSeconds } from "../world/DayNight";
+import { SkyCycle, type SkyState } from "../world/SkyCycle";
 import { NEW_GAME_TIME, setSunlightDamageEnabled, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
 import { insideBubble, CRYSTAL_SPAWN } from "../origin/CrystalSite";
 import { OriginIntro } from "../origin/Intro";
@@ -456,7 +457,7 @@ export class Game {
     this.world.update(this.controller.position.x, this.controller.position.z);
     this.controller.update(dt, state, this.follow.yaw, jump);
     this.updateSky(dt, true);
-    this.ages.advanceDays(dt / DAY_LENGTH);
+    this.ages.advanceDays(dt / cycleSeconds());
     this.checkEra();
     if (this.mode !== "playing") return;
     this.applySunlight(dt);

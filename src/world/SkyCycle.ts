@@ -1,6 +1,7 @@
 import * as THREE from "three";
+import { cycleSeconds, dayNightTiming, skyLabel, sunElevationAt } from "./DayNight";
 
-export const DAY_LENGTH = 240;
+export { cycleSeconds as DAY_LENGTH };
 
 export interface SkyState {
   timeOfDay: number;
@@ -85,9 +86,9 @@ export class SkyCycle {
   }
 
   update(dt: number, focus: THREE.Vector3, advance: boolean): SkyState {
-    if (advance) this.timeOfDay = (this.timeOfDay + dt / DAY_LENGTH) % 1;
+    if (advance) this.timeOfDay = (this.timeOfDay + dt / cycleSeconds()) % 1;
 
-    const elevation = Math.sin((this.timeOfDay - 0.25) * Math.PI * 2);
+    const elevation = sunElevationAt(this.timeOfDay);
     const azimuth = (this.timeOfDay - 0.25) * Math.PI * 2;
     this.sunDir.set(Math.cos(azimuth), elevation, 0.28).normalize();
 
@@ -100,7 +101,11 @@ export class SkyCycle {
 
     const day = THREE.MathUtils.clamp(elevation, 0, 1);
     const night = 1 - THREE.MathUtils.smoothstep(elevation, -0.15, 0.18);
-    const dawn = Math.max(0, 1 - Math.abs(this.timeOfDay - 0.25) * 10) + Math.max(0, 1 - Math.abs(this.timeOfDay - 0.75) * 10);
+    const timing = dayNightTiming();
+    const dayFrac = timing.daylightSeconds / timing.cycleSeconds;
+    const dayStart = 0.5 - dayFrac / 2;
+    const dayEnd = 0.5 + dayFrac / 2;
+    const dawn = Math.max(0, 1 - Math.abs(this.timeOfDay - dayStart) * 14) + Math.max(0, 1 - Math.abs(this.timeOfDay - dayEnd) * 14);
 
     const sky = new THREE.Color().setRGB(
       0.02 + day * 0.28 + dawn * 0.22,
@@ -128,15 +133,8 @@ export class SkyCycle {
       timeOfDay: this.timeOfDay,
       sunElevation: elevation,
       sunDirection: this.sunDir.clone(),
-      label: this.labelFor(elevation),
+      label: skyLabel(this.timeOfDay, elevation),
       isNight: elevation <= 0.02,
     };
-  }
-
-  private labelFor(elevation: number): string {
-    if (elevation <= 0.02) return "Night";
-    if (this.timeOfDay < 0.32) return "Dawn";
-    if (this.timeOfDay < 0.68) return "Day";
-    return "Dusk";
   }
 }
