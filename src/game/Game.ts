@@ -10,6 +10,8 @@ import { CharacterCreator } from "../ui/CharacterCreator";
 import { HUD } from "../ui/HUD";
 import { PauseMenu } from "../ui/PauseMenu";
 import { TitleScreen } from "../ui/TitleScreen";
+import { PostFX } from "../render/PostFX";
+import { loadQuality, QUALITY, saveQuality, type QualityLevel } from "../render/Quality";
 import { SPAWN, terrainHeight } from "../world/Height";
 import { SkyCycle, type SkyState } from "../world/SkyCycle";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
@@ -44,6 +46,10 @@ export class Game {
   private skyState: SkyState | null = null;
   private shelter: ShelterKind = "night";
   private sunLight: THREE.DirectionalLight;
+  private quality: QualityLevel = loadQuality();
+  private worldFX: PostFX;
+  private creatorFX: PostFX;
+  private fxTime = 0;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -56,11 +62,11 @@ export class Game {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = false;
+    this.renderer.shadowMap.enabled = QUALITY[this.quality].shadows;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.38;
+    this.renderer.toneMappingExposure = 1.45;
 
     this.worldCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 340);
     this.creatorCamera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 40);
@@ -68,6 +74,8 @@ export class Game {
 
     this.sunLight = this.buildWorld();
     this.buildCreator();
+    this.worldFX = new PostFX(this.renderer, this.worldScene, this.worldCamera);
+    this.creatorFX = new PostFX(this.renderer, this.creatorScene, this.creatorCamera);
     this.world.update(SPAWN.x, SPAWN.z);
     this.worldScene.add(this.world.chunks.group);
     this.sky = new SkyCycle(this.worldScene, this.sunLight, this.hemiLight);
@@ -93,13 +101,16 @@ export class Game {
       () => this.resume(),
       () => this.saveGame(),
       () => this.quitToTitle(),
+      (level) => this.setQuality(level),
     );
+    this.pause.setQuality(this.quality);
     this.hud = new HUD(uiRoot);
 
     this.input.attach(canvas);
     this.bindEvents();
     this.showTitle();
     this.onResize();
+    this.applyQuality();
     this.exposeDevTools();
   }
 
@@ -149,7 +160,7 @@ export class Game {
     const sun = new THREE.DirectionalLight(0xfff1d2, 1.1);
     sun.position.set(-18, 28, -12);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 2;
     sun.shadow.camera.far = 120;
     sun.shadow.camera.left = -50;
@@ -235,11 +246,15 @@ export class Game {
     if (this.mode === "title") this.updateTitle(dt);
     if (this.mode === "creator") this.updateCreator(dt);
     if (this.mode === "playing") this.updatePlaying(dt);
+    this.fxTime += dt;
+    this.world.tick(dt);
     if (this.mode === "paused") {
       this.updateSky(0, false);
       this.renderWorld();
-    } else if (this.mode === "creator") this.renderer.render(this.creatorScene, this.creatorCamera);
-    else this.renderWorld();
+    } else if (this.mode === "creator") {
+      this.creatorFX.setTime(this.fxTime);
+      this.creatorFX.render(this.creatorScene, this.creatorCamera);
+    } else this.renderWorld();
   }
 
   private updateTitle(dt: number): void {
@@ -323,7 +338,31 @@ export class Game {
   }
 
   private renderWorld(): void {
-    this.renderer.render(this.worldScene, this.worldCamera);
+    const night = this.skyState ? Math.max(0, 1 - Math.max(0, this.skyState.sunElevation) * 2) : 1;
+    this.worldFX.setNight(night);
+    this.worldFX.setTime(this.fxTime);
+    this.worldFX.render(this.worldScene, this.worldCamera);
+  }
+
+  private setQuality(level: QualityLevel): void {
+    this.quality = level;
+    saveQuality(level);
+    this.pause.setQuality(level);
+    this.applyQuality();
+  }
+
+  private applyQuality(): void {
+    const settings = QUALITY[this.quality];
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, settings.pixelRatio));
+    this.renderer.shadowMap.enabled = settings.shadows;
+    this.sunLight.castShadow = settings.shadows;
+    this.sunLight.shadow.mapSize.set(settings.shadowSize, settings.shadowSize);
+    this.world.setGrassCount(settings.grass);
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    this.worldFX.configure(settings, width, height);
+    this.creatorFX.configure({ ...settings, dof: settings.dof, ssao: false }, width, height);
+    this.onResize();
   }
 
   private showTitle(): void {
@@ -469,5 +508,7 @@ export class Game {
     this.creatorCamera.aspect = width / height;
     this.creatorCamera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.worldFX.setSize(width, height);
+    this.creatorFX.setSize(width, height);
   }
 }

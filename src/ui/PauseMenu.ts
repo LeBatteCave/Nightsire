@@ -1,14 +1,17 @@
 import { el } from "./dom";
+import type { QualityLevel } from "../render/Quality";
 
 export class PauseMenu {
   readonly root: HTMLElement;
   private status: HTMLElement;
+  private qualityButtons: HTMLButtonElement[] = [];
 
   constructor(
     parent: HTMLElement,
     onResume: () => void,
     onSave: () => void,
     onQuit: () => void,
+    onQuality: (level: QualityLevel) => void,
   ) {
     this.root = el("div", "screen pause-screen");
     const panel = el("div", "pause-panel");
@@ -24,10 +27,30 @@ export class PauseMenu {
     quit.type = "button";
     quit.addEventListener("click", onQuit);
     actions.append(resume, save, quit);
+
+    const quality = el("div", "quality-row");
+    quality.append(el("span", "choice-label", "Graphics"));
+    const buttons = el("div", "choice-row");
+    (["low", "medium", "high"] as QualityLevel[]).forEach((level) => {
+      const btn = el("button", "choice-btn", level[0]!.toUpperCase() + level.slice(1));
+      btn.type = "button";
+      btn.dataset.quality = level;
+      btn.addEventListener("click", () => onQuality(level));
+      this.qualityButtons.push(btn);
+      buttons.append(btn);
+    });
+    quality.append(buttons);
+
     this.status = el("p", "save-status");
-    panel.append(actions, this.status);
+    panel.append(actions, quality, this.status);
     this.root.append(panel);
     parent.append(this.root);
+  }
+
+  setQuality(level: QualityLevel): void {
+    for (const btn of this.qualityButtons) {
+      btn.classList.toggle("selected", btn.dataset.quality === level);
+    }
   }
 
   setVisible(visible: boolean): void {

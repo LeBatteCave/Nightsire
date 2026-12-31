@@ -10,6 +10,14 @@ export class World {
     this.chunks.update(x, z);
   }
 
+  tick(dt: number): void {
+    this.chunks.tick(dt);
+  }
+
+  setGrassCount(count: number): void {
+    this.chunks.setGrassCount(count);
+  }
+
   groundHeight(x: number, z: number): number {
     return caveFloor(x, z) ?? terrainHeight(x, z);
   }
