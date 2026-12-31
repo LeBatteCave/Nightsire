@@ -56,7 +56,7 @@ Phone and touch controls are planned later. Input is kept in its own module so t
 
 The land is larger than the first test map: hills, valleys, cliffs, forests, rivers, lakes, and caves you can walk into. A full cycle lasts 60 real minutes: about 20 minutes of daylight, including dawn and dusk, and about 40 minutes of night. Those lengths live in `DAY_NIGHT` in `src/world/DayNight.ts`. New games start at night. Sunlight does not drain health in this build.
 
-A new game begins in Year 0. After the character creator, a short scene shows a crimson crystal fall from the sky and crush a village at the center of the map. Everyone there dies except the player character. A red mist leaves the crystal, drifts among animals and plants, and when the character makes a sound the mist enters them. The scene can be skipped. Play then starts beside the crystal, in the destroyed village. The crystal stays at the center of the map, on dry ground, with walkable paths out to the rest of the land. A bubble of 13.9 m surrounds it. From outside the bubble looks like nothing. Only you can enter. Beasts and tribe members stay outside. Inside, you are safe from the sun, and a faint edge shows where that safety ends. Building is allowed only inside that bubble, except the sleeping fur, which can be placed anywhere. Older saves keep the place where you saved.
+A new game begins with the crystal falling. After the character creator, a short scene shows a crimson crystal fall from the sky and crush a village at the center of the map. Everyone there dies except the player character. A red mist leaves the crystal, drifts among animals and plants, and when the character makes a sound the mist enters them. The scene can be skipped. Play then starts beside the crystal, in the destroyed village. The crystal stays at the center of the map, on dry ground, with walkable paths out to the rest of the land. A bubble of 13.9 m surrounds it. From outside the bubble looks like nothing. Only you can enter. Beasts and tribe members stay outside. Inside, you are safe from the sun, and a faint edge shows where that safety ends. Building is allowed only inside that bubble, except the sleeping fur, which can be placed anywhere. Older saves keep the place where you saved.
 
 You look like an ordinary human. Fangs stay tucked away and the eyes do not glow until you feed, claw, take a hit, or a hostile creature or tribe member is fighting you. The eyes fade into the glow you chose, and the fangs extend. About 2.5 seconds after feeding or combat ends, the fangs retract and the glow fades. The character creator still lets you choose fang style and eye glow color, and a toggle previews that feeding look. Saves keep the fang style and eye glow you chose.
 
@@ -64,11 +64,15 @@ Blood is hunger. It drains slowly while you stand, and faster while you run, cla
 
 Feeding, hunting, fighting, and exploring new ground earn experience. A level-up is announced. Levels unlock nothing yet. New powers can be added later, one at a time.
 
-Time moves through ages: the Dawn era, the Stone tools era, the Fire and tribes era, and the First villages era. Days passed and your deeds both push the next age forward. Deeds are feeding on tribe members and bringing down wolves or bears. Each age changes tools, clothing, shelters, and camps. Later camps grow into villages with huts and palisades. Watchmen walk at night with torches, and shamans hold rites for you or against you. Tribes remember you as a night god, a night demon, or an uneasy spirit. When an age turns, a title card tells you. Pause shows the current age.
+A new game then walks through five short chapters. Each starts with a title card that names the place and the date. The crystal fall is the first chapter, at Jebel Irhoud, about 300,000 years ago. Then Blombos Cave, about 75,000 years ago; Shanidar Cave, about 60,000 years ago; Lascaux, about 17,000 years ago; and 10,000 BC, when the first villages begin the main game. The land stays the same. The year and the chapter card mark the jump. Pause, then Settings, can skip the tutorial or the current chapter. The same skip is stored in this browser. In a development build, `nightsire.skipChapter()` and `nightsire.setChapter(n)` do the same.
+
+After the tutorial, each level-up moves the world year forward. Level 1 is 10,000 BC. Early jumps are large, about 120 years, and they shrink toward about one year per level near 2026. Level 276 reaches 2026. The curve lives in `YEAR_CURVE` in `src/ages/YearCurve.ts`. The game menu shows the current year and era.
+
+Time moves through ages: the Dawn era, the Stone tools era, the Fire and tribes era, and the First villages era. The era follows the world year. Each age changes tools, clothing, shelters, and camps. Later camps grow into villages with huts and palisades. Watchmen walk at night with torches, and shamans hold rites for you or against you. Tribes remember you as a night god, a night demon, or an uneasy spirit. When an age turns, a title card tells you. Pause shows the current year and age.
 
 ## Save
 
-Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, the tribes, and the current age. Older saves are upgraded automatically. They keep the saved position, and they drop removed powers, Influence, and fledglings. The crystal and its bubble are part of the world, so a continued game still finds them.
+Pause and choose **Save**, or return to the title (that also saves). **Continue** loads the last save from this browser, including position, hunger, time of day, level, the tribes, the current year and age, and tutorial chapter progress. Older saves are upgraded automatically. Saves from before the tutorial skip the chapters and keep the era they already reached. They keep the saved position, and they drop removed powers, Influence, and fledglings. The crystal and its bubble are part of the world, so a continued game still finds them.
 
 Pause, then Settings, has Graphics (Low, Medium, or High), Blood & gore, and Nudity. If no graphics choice is saved, a smaller computer starts on Low and otherwise on Medium. These choices are remembered in this browser.
 
@@ -82,7 +86,8 @@ Pause, then Settings, has Graphics (Low, Medium, or High), Blood & gore, and Nud
 - `src/survival` — hunger and sound cues
 - `src/progress` — experience and levels, with an empty power registry
 - `src/tribes` — proto-human camps, routines, and attitudes
-- `src/ages` — era data, day count, deeds, and age changes
+- `src/ages` — era data, the year curve, and age changes
+- `src/tutorial` — chapter dates, skips, and saved chapter progress
 - `src/origin` — the crimson crystal, the Year 0 scene, and the bubble
 - `src/save` — versioned browser save
 - `src/ui` — title, creator, pause, HUD

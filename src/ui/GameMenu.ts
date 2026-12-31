@@ -17,6 +17,7 @@ export class GameMenu {
     private readonly life: CampLife,
     private readonly progress: Progress,
     private readonly onCraft: (recipe: Recipe) => void,
+    private readonly worldLine: () => string,
   ) {
     this.root = el("div", "screen inventory-screen");
     const panel = el("div", "pause-panel");
@@ -89,6 +90,7 @@ export class GameMenu {
     if (this.tab === "leveling") {
       this.body.append(
         el("p", "hint", `Level ${this.progress.level}`),
+        el("p", "hint", this.worldLine()),
         el("p", "hint", `Experience ${this.progress.xp} / ${xpForLevel(this.progress.level)}`),
         el("p", "hint", `Unspent points ${this.progress.points}`),
         el("p", "hint", "Levels unlock nothing yet. New powers can be added later."),

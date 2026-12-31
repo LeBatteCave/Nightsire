@@ -62,6 +62,19 @@ export interface SaveGame {
     daysPassed: number;
     deeds: number;
     seenEra: string;
+    year?: number;
+  };
+  tutorial?: {
+    chapter: number;
+    done: boolean;
+    moved: boolean;
+    crouched: boolean;
+    fed: boolean;
+    looted: boolean;
+    menuOpened: boolean;
+    sawTribe: boolean;
+    hunted: boolean;
+    painting: boolean;
   };
   camp?: {
     inventory: Record<string, number>;
