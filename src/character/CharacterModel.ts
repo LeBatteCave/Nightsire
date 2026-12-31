@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { AnimState, CharacterAppearance, FaceShape } from "../core/types";
+import { cloneModel, findClip } from "../assets/Models";
 import {
   colorById,
   EYE_COLORS,
@@ -66,6 +67,10 @@ export class CharacterModel {
   private clothBits: THREE.Object3D[] = [];
   private bloodBits: THREE.Mesh[] = [];
   private blood = 0;
+  private mixer: THREE.AnimationMixer | null = null;
+  private clips: THREE.AnimationClip[] = [];
+  private activeClip = "";
+  private gltfBody = false;
   appearance: CharacterAppearance;
 
   get feedingLook(): number {
@@ -105,6 +110,11 @@ export class CharacterModel {
     this.bloodBits = [];
     this.disposeChildren(this.body);
     this.body.clear();
+    this.mixer = null;
+    this.clips = [];
+    this.activeClip = "";
+    this.gltfBody = false;
+    if (this.buildFromGltf(appearance)) return;
 
     const scale = BUILDS[appearance.bodyBuild];
     const skin = colorById(SKIN_TONES, appearance.skinTone, 0xd5d0d4).color;
@@ -167,6 +177,19 @@ export class CharacterModel {
 
   setClothed(clothed: boolean): void {
     const skin = colorById(SKIN_TONES, this.appearance.skinTone, 0xd5d0d4).color;
+    if (this.gltfBody) {
+      const cloth = this.appearance.clothing === "hide" ? 0x5a4030 : 0x3a2c28;
+      this.body.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        const material = child.material;
+        if (!(material instanceof THREE.MeshStandardMaterial)) return;
+        const name = material.name;
+        if (name === "Shirt" || name === "Pants" || name === "Socks") {
+          material.color.set(clothed ? cloth : skin);
+        }
+      });
+      return;
+    }
     for (const bit of this.clothBits) {
       if (!(bit instanceof THREE.Mesh)) continue;
       const material = bit.material;
@@ -196,6 +219,24 @@ export class CharacterModel {
 
   update(dt: number, anim: AnimState): void {
     this.time += dt;
+    if (this.gltfBody && this.mixer) {
+      const next = anim.feeding
+        ? ["Man_Sitting", "Female_Sitting", "Idle"]
+        : anim.attacking
+          ? ["Man_Punch", "Female_Punch", "Punch"]
+          : anim.running && anim.speed > 0.2
+            ? ["Man_Run", "Female_Run", "Run"]
+            : anim.speed > 0.15
+              ? ["Man_Walk", "Female_Walk", "Walk", "Walking"]
+              : ["Man_Idle", "Female_Idle", "Idle", "Man_Standing"];
+      this.playClip(next, anim.running ? 1.15 : 1);
+      this.mixer.update(dt);
+      this.body.rotation.x = anim.crouching ? 0.28 : anim.feeding ? 0.45 : 0;
+      this.body.position.y = anim.feeding ? -0.12 : 0;
+      if (anim.struck) this.body.rotation.z = 0.18;
+      else this.body.rotation.z = THREE.MathUtils.damp(this.body.rotation.z, 0, 8, dt);
+      return;
+    }
     const moving = anim.speed > 0.15 && anim.grounded;
     const wantStride = moving ? 1 : 0;
     this.strideBlend = THREE.MathUtils.damp(this.strideBlend, wantStride, 10, dt);
@@ -260,6 +301,80 @@ export class CharacterModel {
     } else {
       this.body.scale.x = 1;
     }
+  }
+
+  private buildFromGltf(appearance: CharacterAppearance): boolean {
+    const cloned = cloneModel("male");
+    if (!cloned) return false;
+    const skin = colorById(SKIN_TONES, appearance.skinTone, 0xd5d0d4).color;
+    const hair = colorById(HAIR_COLORS, appearance.hairColor, 0x14110f).color;
+    const eye = colorById(EYE_COLORS, appearance.eyeColor, 0xff2a3a);
+    const scale = BUILDS[appearance.bodyBuild];
+    cloned.root.scale.set(scale.width, scale.height, scale.width);
+    const fit = 1.72 / cloned.height;
+    cloned.root.scale.multiplyScalar(fit);
+    cloned.root.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const material = child.material;
+      if (!(material instanceof THREE.MeshStandardMaterial)) return;
+      if (material.name === "Skin") material.color.set(skin);
+      if (material.name === "Hair" || material.name === "HairBase") {
+        material.color.set(hair);
+        material.visible = appearance.hairStyle !== "shaved";
+      }
+      if (material.name === "Eyes") {
+        this.humanEye.setHex(restingEyeColor(appearance.eyeColor));
+        this.glowEye.setHex(eye.color);
+        material.color.copy(this.humanEye);
+        material.emissive.copy(this.humanEye);
+        material.emissiveIntensity = 0.08;
+        this.eyeMats.push(material);
+      }
+    });
+    this.body.add(cloned.root);
+    const head = cloned.root.getObjectByName("Head");
+    if (head) {
+      const fangMat = std(0xf3efe6, { roughness: 0.35 });
+      this.addFangs(head as THREE.Group, fangMat);
+      const mouthBlood = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 6, 4),
+        new THREE.MeshBasicMaterial({ color: 0x6a1018, transparent: true, opacity: 0, depthWrite: false }),
+      );
+      mouthBlood.position.set(0, -0.04, 0.08);
+      mouthBlood.visible = false;
+      head.add(mouthBlood);
+      this.bloodBits.push(mouthBlood);
+    }
+    this.mixer = new THREE.AnimationMixer(cloned.root);
+    this.clips = cloned.animations;
+    this.gltfBody = true;
+    this.playClip(["Man_Idle", "Idle"], 1);
+    this.setClothed(appearance.clothing !== "none");
+    this.applyReveal();
+    this.applyBlood();
+    return true;
+  }
+
+  private playClip(names: string[], speed: number): void {
+    if (!this.mixer) return;
+    const clip = findClip(this.clips, names);
+    if (!clip) return;
+    if (clip.name === this.activeClip) {
+      const current = this.mixer.existingAction(clip);
+      if (current) current.timeScale = speed;
+      return;
+    }
+    const next = this.mixer.clipAction(clip);
+    next.reset();
+    next.setLoop(THREE.LoopRepeat, Infinity);
+    next.timeScale = speed;
+    next.fadeIn(0.15);
+    next.play();
+    if (this.activeClip) {
+      const prev = this.clips.find((item) => item.name === this.activeClip);
+      if (prev) this.mixer.clipAction(prev).fadeOut(0.15);
+    }
+    this.activeClip = clip.name;
   }
 
   private buildHead(
@@ -495,7 +610,7 @@ export class CharacterModel {
 
   private disposeChildren(object: THREE.Object3D): void {
     object.traverse((child) => {
-      if (child instanceof THREE.Mesh) {
+      if (child instanceof THREE.Mesh && !child.userData.sharedAsset) {
         child.geometry.dispose();
         const material = child.material;
         if (Array.isArray(material)) material.forEach((item) => item.dispose());

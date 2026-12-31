@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { cloneModel, findClip, type ModelId } from "../assets/Models";
 
 export type CreatureKind = "deer" | "boar" | "wolf" | "bear" | "proto";
 
@@ -28,7 +29,37 @@ function limb(material: THREE.Material, x: number, y: number, z: number, length:
   return group;
 }
 
+const MODEL_FOR: Record<CreatureKind, ModelId> = {
+  deer: "stag",
+  boar: "pig",
+  wolf: "wolf",
+  bear: "bear",
+  proto: "female",
+};
+
+const HEIGHT: Record<CreatureKind, number> = {
+  deer: 1.7,
+  boar: 0.9,
+  wolf: 0.95,
+  bear: 1.35,
+  proto: 1.55,
+};
+
 export function createCreatureModel(kind: CreatureKind): THREE.Group {
+  const cloned = cloneModel(MODEL_FOR[kind]);
+  if (cloned) {
+    const root = new THREE.Group();
+    root.name = kind;
+    const fit = HEIGHT[kind] / cloned.height;
+    cloned.root.scale.setScalar(fit);
+    root.add(cloned.root);
+    const mixer = new THREE.AnimationMixer(cloned.root);
+    root.userData.mixer = mixer;
+    root.userData.clips = cloned.animations;
+    root.userData.kind = kind;
+    playCreatureClip(root, false, false);
+    return root;
+  }
   const root = new THREE.Group();
   root.name = kind;
   if (kind === "deer") buildDeer(root);
@@ -143,7 +174,41 @@ function buildProto(root: THREE.Group): void {
   root.userData.arms = arms;
 }
 
-export function animateCreature(root: THREE.Group, time: number, moving: boolean, down: boolean): void {
+function playCreatureClip(root: THREE.Group, moving: boolean, down: boolean): void {
+  const mixer = root.userData.mixer as THREE.AnimationMixer | undefined;
+  const clips = root.userData.clips as THREE.AnimationClip[] | undefined;
+  if (!mixer || !clips) return;
+  const kind = root.userData.kind as CreatureKind;
+  const names = down
+    ? ["Death", "LieDown", "Sleep"]
+    : moving
+      ? kind === "proto"
+        ? ["Female_Walk", "Walk"]
+        : ["Walk", "Gallop", "Run"]
+      : kind === "proto"
+        ? ["Female_Idle", "Idle"]
+        : ["Idle"];
+  const clip = findClip(clips, names);
+  if (!clip) return;
+  if (root.userData.clip === clip.name) return;
+  const action = mixer.clipAction(clip);
+  action.reset();
+  action.play();
+  if (typeof root.userData.clip === "string") {
+    const prev = clips.find((item) => item.name === root.userData.clip);
+    if (prev) mixer.clipAction(prev).stop();
+  }
+  root.userData.clip = clip.name;
+}
+
+export function animateCreature(root: THREE.Group, time: number, moving: boolean, down: boolean, dt = 0.016): void {
+  const mixer = root.userData.mixer as THREE.AnimationMixer | undefined;
+  if (mixer) {
+    playCreatureClip(root, moving, down);
+    mixer.update(dt);
+    root.rotation.z = down ? Math.PI / 2 : 0;
+    return;
+  }
   const legs = root.userData.legs as THREE.Group[] | undefined;
   const arms = root.userData.arms as THREE.Group[] | undefined;
   if (down) {

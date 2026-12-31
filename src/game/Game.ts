@@ -104,7 +104,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = QUALITY[this.quality].shadows;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.45;
@@ -262,6 +262,7 @@ export class Game {
     const sun = new THREE.DirectionalLight(0xfff1d2, 1.1);
     sun.position.set(-18, 28, -12);
     sun.castShadow = true;
+    sun.shadow.radius = 2.5;
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 2;
     sun.shadow.camera.far = 120;
@@ -660,6 +661,8 @@ export class Game {
   private renderWorld(): void {
     const night = this.skyState ? Math.max(0, 1 - Math.max(0, this.skyState.sunElevation) * 2) : 1;
     this.worldFX.setNight(night);
+    const dawn = this.skyState ? Math.max(0, 1 - Math.abs(this.skyState.sunElevation) * 2.2) : 0;
+    this.worldFX.setGodRays(QUALITY[this.quality].godRays ? dawn * 0.45 : 0);
     this.worldFX.setTime(this.fxTime);
     this.worldFX.render(this.worldScene, this.worldCamera);
   }
@@ -705,6 +708,7 @@ export class Game {
     this.sunLight.castShadow = settings.shadows;
     this.sunLight.shadow.mapSize.set(settings.shadowSize, settings.shadowSize);
     this.world.setGrassCount(settings.grass);
+    this.world.setWaterReflect(settings.waterReflect);
     this.wildlife.setShadows(settings.shadows);
     const width = window.innerWidth;
     const height = window.innerHeight;

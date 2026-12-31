@@ -70,9 +70,9 @@ export class SkyCycle {
       roughness: 1,
       depthWrite: false,
     });
-    for (let i = 0; i < 8; i += 1) {
-      const cloud = new THREE.Mesh(new THREE.SphereGeometry(8 + seeded(i + 3) * 6, 8, 6), cloudMat);
-      cloud.scale.set(1.8, 0.35, 1.1);
+    for (let i = 0; i < 14; i += 1) {
+      const cloud = new THREE.Mesh(new THREE.SphereGeometry(10 + seeded(i + 3) * 8, 10, 7), cloudMat);
+      cloud.scale.set(2.2, 0.42, 1.3);
       cloud.position.set((seeded(i + 8) - 0.5) * 160, 38 + seeded(i + 11) * 10, (seeded(i + 15) - 0.5) * 160);
       this.clouds.add(cloud);
     }

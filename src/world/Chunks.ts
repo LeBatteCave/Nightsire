@@ -12,6 +12,7 @@ import {
 import { CRASH } from "../origin/CrashSite";
 import { fbm } from "./noise";
 import { worldTextures } from "./Textures";
+import { getModel } from "../assets/Models";
 
 export interface Collider {
   x: number;
@@ -176,6 +177,7 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 0.92, flatShading: true });
   const bushMat = new THREE.MeshStandardMaterial({ color: 0x314636, roughness: 0.9, flatShading: true });
 
+  const nature = getModel("tree");
   const treeCount = lod === 0 ? 48 : 16;
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
   const crowns = new THREE.InstancedMesh(treeGeo, foliageMat, treeCount);
@@ -212,6 +214,21 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
   trunks.computeBoundingSphere();
   crowns.computeBoundingSphere();
   chunk.group.add(trunks, crowns);
+  if (nature) {
+    trunks.visible = false;
+    crowns.visible = false;
+    const pine = getModel("tree2");
+    for (let i = 0; i < chunk.trees.length; i += 1) {
+      const spot = chunk.trees[i]!;
+      const treeSource = i % 3 === 0 && pine ? pine : nature;
+      const fit = 5.4 / treeSource.height;
+      const tree = treeSource.scene.clone(true);
+      tree.position.set(spot.x, terrainHeight(spot.x, spot.z), spot.z);
+      tree.scale.setScalar(fit * (0.85 + (i % 5) * 0.08));
+      tree.rotation.y = i * 0.7;
+      chunk.group.add(tree);
+    }
+  }
 
   const rockCount = lod === 0 ? 14 : 4;
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
@@ -236,6 +253,20 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
   rocks.instanceMatrix.needsUpdate = true;
   rocks.computeBoundingSphere();
   chunk.group.add(rocks);
+  const rockModel = getModel("rock");
+  if (rockModel) {
+    rocks.visible = false;
+    for (let i = 0; i < rocksPlaced; i += 1) {
+      const matrix = new THREE.Matrix4();
+      rocks.getMatrixAt(i, matrix);
+      const source = i % 2 === 0 ? rockModel : getModel("rock2") ?? rockModel;
+      const rock = source.scene.clone(true);
+      rock.position.setFromMatrixPosition(matrix);
+      rock.scale.setScalar(1.1 / source.height);
+      rock.rotation.y = i;
+      chunk.group.add(rock);
+    }
+  }
 
   if (lod === 0 && grassCount > 0) {
     const grassGeo = new THREE.ConeGeometry(0.08, 0.55, 3);
@@ -287,6 +318,19 @@ function addProps(chunk: Chunk, lod: number, grassCount: number, swayMaterials: 
     bushes.instanceMatrix.needsUpdate = true;
     bushes.computeBoundingSphere();
     chunk.group.add(bushes);
+    const bushModel = getModel("bush");
+    if (bushModel) {
+      bushes.visible = false;
+      const fit = 0.9 / bushModel.height;
+      for (let i = 0; i < bushesPlaced; i += 1) {
+        const matrix = new THREE.Matrix4();
+        bushes.getMatrixAt(i, matrix);
+        const bush = bushModel.scene.clone(true);
+        bush.position.setFromMatrixPosition(matrix);
+        bush.scale.setScalar(fit);
+        chunk.group.add(bush);
+      }
+    }
 
     const clutterGeo = new THREE.DodecahedronGeometry(0.12, 0);
     const clutterMat = new THREE.MeshStandardMaterial({ color: 0x4a4036, roughness: 0.95 });
@@ -315,6 +359,7 @@ export class ChunkWorld {
   readonly group = new THREE.Group();
   private readonly chunks = new Map<string, Chunk>();
   private readonly water: THREE.Mesh;
+  private readonly foam: THREE.Mesh;
   private lastCX = 9999;
   private lastCZ = 9999;
   private grassCount = 40;
@@ -340,9 +385,55 @@ export class ChunkWorld {
     this.water.position.y = WATER_LEVEL;
     this.water.renderOrder = 2;
     this.group.add(this.water);
+    this.foam = new THREE.Mesh(
+      new THREE.PlaneGeometry(CHUNK_SIZE * (LOAD_RADIUS * 2 + 2), CHUNK_SIZE * (LOAD_RADIUS * 2 + 2)),
+      new THREE.MeshBasicMaterial({
+        color: 0xd5e4ea,
+        transparent: true,
+        opacity: 0.035,
+        depthWrite: false,
+      }),
+    );
+    this.foam.rotation.x = -Math.PI / 2;
+    this.foam.position.y = WATER_LEVEL + 0.03;
+    this.foam.renderOrder = 3;
+    this.group.add(this.foam);
 
     for (const cave of CAVES) {
       this.group.add(createCaveMesh(cave));
+    }
+  }
+
+  setWaterReflect(on: boolean): void {
+    const material = this.water.material;
+    if (!(material instanceof THREE.MeshStandardMaterial) && !(material instanceof THREE.MeshPhysicalMaterial)) return;
+    if (on) {
+      const next = new THREE.MeshPhysicalMaterial({
+        color: 0x0e2c34,
+        roughness: 0.18,
+        metalness: 0.35,
+        transmission: 0,
+        transparent: true,
+        opacity: 0.94,
+        depthWrite: false,
+        normalMap: worldTextures().water,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+      });
+      material.dispose();
+      this.water.material = next;
+    } else if (material instanceof THREE.MeshPhysicalMaterial) {
+      const next = new THREE.MeshStandardMaterial({
+        color: 0x163844,
+        roughness: 0.08,
+        metalness: 0.48,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        normalMap: worldTextures().water,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+      });
+      material.dispose();
+      this.water.material = next;
     }
   }
 
@@ -354,10 +445,11 @@ export class ChunkWorld {
   tick(dt: number): void {
     this.windTime += dt;
     const water = this.water.material;
-    if (water instanceof THREE.MeshStandardMaterial && water.normalMap) {
+    if ((water instanceof THREE.MeshStandardMaterial || water instanceof THREE.MeshPhysicalMaterial) && water.normalMap) {
       water.normalMap.offset.x += dt * 0.08;
       water.normalMap.offset.y += dt * 0.045;
     }
+    this.foam.position.y = WATER_LEVEL + 0.03 + Math.sin(this.windTime * 1.4) * 0.015;
     for (const material of this.swayMaterials) {
       const shader = material.userData.shader as { uniforms: { uTime: { value: number } } } | undefined;
       if (shader) shader.uniforms.uTime.value = this.windTime;
@@ -369,6 +461,8 @@ export class ChunkWorld {
     const cz = Math.floor(z / CHUNK_SIZE);
     this.water.position.x = cx * CHUNK_SIZE;
     this.water.position.z = cz * CHUNK_SIZE;
+    this.foam.position.x = cx * CHUNK_SIZE;
+    this.foam.position.z = cz * CHUNK_SIZE;
     if (cx === this.lastCX && cz === this.lastCZ) return;
     this.lastCX = cx;
     this.lastCZ = cz;

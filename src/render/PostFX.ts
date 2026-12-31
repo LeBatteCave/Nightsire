@@ -98,6 +98,7 @@ export class PostFX {
   private bloom: UnrealBloomPass | null = null;
   private bokeh: BokehPass | null = null;
   private ssao: ShaderPass | null = null;
+  private rays: ShaderPass | null = null;
   private depthTarget: THREE.WebGLRenderTarget | null = null;
 
   constructor(
@@ -126,6 +127,30 @@ export class PostFX {
       resolution?.set(width, height);
       this.composer.addPass(this.ssao);
     }
+    if (quality.godRays) {
+      this.rays = new ShaderPass({
+        uniforms: {
+          tDiffuse: { value: null },
+          strength: { value: 0.35 },
+        },
+        vertexShader: "varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }",
+        fragmentShader: `
+          uniform sampler2D tDiffuse;
+          uniform float strength;
+          varying vec2 vUv;
+          void main() {
+            vec2 dir = vec2(0.5, 0.82) - vUv;
+            vec4 color = texture2D(tDiffuse, vUv);
+            vec4 sum = color;
+            for (int i = 1; i < 6; i++) {
+              sum += texture2D(tDiffuse, vUv + dir * float(i) * 0.02);
+            }
+            gl_FragColor = mix(color, sum / 6.0, strength);
+          }
+        `,
+      });
+      this.composer.addPass(this.rays);
+    }
     if (quality.bloom) {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.35, 0.6, 0.82);
       this.composer.addPass(this.bloom);
@@ -147,6 +172,10 @@ export class PostFX {
 
   setNight(night: number): void {
     if (this.grade) setUniform(this.grade, "night", night);
+  }
+
+  setGodRays(amount: number): void {
+    if (this.rays) setUniform(this.rays, "strength", amount);
   }
 
   setTime(time: number): void {
