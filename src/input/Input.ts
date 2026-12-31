@@ -14,7 +14,9 @@ export type ActionName =
   | "dash"
   | "vision"
   | "senses"
-  | "carry";
+  | "carry"
+  | "commands"
+  | "bloodline";
 
 export interface ActionState {
   forward: boolean;
@@ -33,6 +35,9 @@ export interface ActionState {
   vision: boolean;
   senses: boolean;
   carry: boolean;
+  commands: boolean;
+  bloodline: boolean;
+  commandSlot: number;
   lookX: number;
   lookY: number;
   turnLeft: boolean;
@@ -71,6 +76,9 @@ const EMPTY: ActionState = {
   vision: false,
   senses: false,
   carry: false,
+  commands: false,
+  bloodline: false,
+  commandSlot: 0,
   lookX: 0,
   lookY: 0,
   turnLeft: false,
@@ -106,6 +114,9 @@ export class KeyboardMouseInput implements InputSource {
   private visionQueued = false;
   private sensesQueued = false;
   private carryQueued = false;
+  private commandsQueued = false;
+  private bloodlineQueued = false;
+  private commandSlotQueued = 0;
   private locked = false;
   private dragging = false;
   private freeLook = false;
@@ -137,6 +148,13 @@ export class KeyboardMouseInput implements InputSource {
     if (event.code === "KeyN") this.visionQueued = true;
     if (event.code === "KeyV") this.sensesQueued = true;
     if (event.code === "KeyG") this.carryQueued = true;
+    if (event.code === "KeyT") this.commandsQueued = true;
+    if (event.code === "KeyH") this.bloodlineQueued = true;
+    if (event.code === "Digit1") this.commandSlotQueued = 1;
+    if (event.code === "Digit2") this.commandSlotQueued = 2;
+    if (event.code === "Digit3") this.commandSlotQueued = 3;
+    if (event.code === "Digit4") this.commandSlotQueued = 4;
+    if (event.code === "Digit5") this.commandSlotQueued = 5;
     if (
       event.code === "ArrowUp" ||
       event.code === "ArrowDown" ||
@@ -266,6 +284,9 @@ export class KeyboardMouseInput implements InputSource {
       vision: this.visionQueued,
       senses: this.sensesQueued,
       carry: this.carryQueued,
+      commands: this.commandsQueued,
+      bloodline: this.bloodlineQueued,
+      commandSlot: this.commandSlotQueued,
       lookX: this.lookX,
       lookY: this.lookY,
       turnLeft,
@@ -285,6 +306,9 @@ export class KeyboardMouseInput implements InputSource {
     this.visionQueued = false;
     this.sensesQueued = false;
     this.carryQueued = false;
+    this.commandsQueued = false;
+    this.bloodlineQueued = false;
+    this.commandSlotQueued = 0;
     return state;
   }
 

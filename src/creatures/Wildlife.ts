@@ -26,6 +26,16 @@ export interface WildlifeResult {
   cue: "attack" | "hit" | "feed" | null;
 }
 
+export interface PreyView {
+  id: number;
+  kind: CreatureKind;
+  x: number;
+  z: number;
+  health: number;
+  state: string;
+  aggressive: boolean;
+}
+
 interface Creature {
   id: number;
   kind: CreatureKind;
@@ -354,6 +364,65 @@ export class Wildlife {
   setHighlight(on: boolean): void {
     this.highlight = on;
     for (const creature of this.creatures) this.paint(creature);
+  }
+
+  prey(): PreyView[] {
+    return this.creatures
+      .filter((creature) => creature.state !== "fed")
+      .map((creature) => ({
+        id: creature.id,
+        kind: creature.kind,
+        x: creature.x,
+        z: creature.z,
+        health: creature.health,
+        state: creature.state,
+        aggressive: creature.aggressive,
+      }));
+  }
+
+  strike(id: number, damage: number): { hit: boolean; downed: boolean; kind: CreatureKind | null } {
+    const creature = this.creatures.find((item) => item.id === id);
+    if (!creature || creature.state === "fed" || creature.state === "down") {
+      return { hit: false, downed: false, kind: null };
+    }
+    creature.health -= damage;
+    creature.alert = 2;
+    if (creature.health <= 0) {
+      creature.health = 0;
+      creature.state = "down";
+      return { hit: true, downed: true, kind: creature.kind };
+    }
+    return { hit: true, downed: false, kind: creature.kind };
+  }
+
+  feedDowned(id: number): number {
+    const creature = this.creatures.find((item) => item.id === id);
+    if (!creature || creature.state !== "down") return 0;
+    const blood = creature.blood;
+    creature.state = "fed";
+    creature.feedable = false;
+    creature.model.visible = false;
+    return blood;
+  }
+
+  companionDamage(companions: { x: number; z: number }[]): number[] {
+    const damage = companions.map(() => 0);
+    for (const creature of this.creatures) {
+      if (creature.state !== "fight" || creature.attackCd > 0) continue;
+      let best = -1;
+      let bestDist = 1.8;
+      companions.forEach((companion, index) => {
+        const dist = Math.hypot(creature.x - companion.x, creature.z - companion.z);
+        if (dist < bestDist) {
+          best = index;
+          bestDist = dist;
+        }
+      });
+      if (best < 0) continue;
+      damage[best] = (damage[best] ?? 0) + STATS[creature.kind].damage;
+      creature.attackCd = 1.05;
+    }
+    return damage;
   }
 
   nearest(x: number, z: number): { kind: CreatureKind; dist: number } | null {

@@ -1,7 +1,7 @@
 import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -48,6 +48,7 @@ export function loadSave(): SaveGame | null {
       timeOfDay: isFiniteNumber(migrated.timeOfDay) ? migrated.timeOfDay : 0.04,
       progress: sanitizeProgress(migrated.progress),
       tribes: sanitizeTribes(migrated.tribes),
+      bloodline: sanitizeBloodline(migrated.bloodline),
     };
   } catch {
     return null;
@@ -63,6 +64,7 @@ export function writeSave(save: SaveGame): void {
     timeOfDay: isFiniteNumber(save.timeOfDay) ? save.timeOfDay : 0.04,
     progress: sanitizeProgress(save.progress),
     tribes: sanitizeTribes(save.tribes),
+    bloodline: sanitizeBloodline(save.bloodline),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
 }
@@ -105,12 +107,44 @@ function sanitizeTribes(tribes: SaveGame["tribes"] | undefined): SaveGame["tribe
     }));
 }
 
+function sanitizeBloodline(bloodline: SaveGame["bloodline"] | undefined): SaveGame["bloodline"] {
+  const companions = Array.isArray(bloodline?.companions) ? bloodline.companions : [];
+  return {
+    companions: companions
+      .filter((item) => item && typeof item.id === "string")
+      .slice(0, 4)
+      .map((item) => ({
+        id: item.id,
+        name: typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 16) : "Ka",
+        x: isFiniteNumber(item.x) ? item.x : 0,
+        z: isFiniteNumber(item.z) ? item.z : 0,
+        facing: isFiniteNumber(item.facing) ? item.facing : 0,
+        health: isFiniteNumber(item.health) ? item.health : 46,
+        maxHealth: isFiniteNumber(item.maxHealth) ? item.maxHealth : 46,
+        blood: isFiniteNumber(item.blood) ? item.blood : 62,
+        xp: isFiniteNumber(item.xp) ? item.xp : 0,
+        level: isFiniteNumber(item.level) ? Math.max(1, item.level) : 1,
+        command: typeof item.command === "string" ? item.command : "follow",
+        waitX: isFiniteNumber(item.waitX) ? item.waitX : item.x,
+        waitZ: isFiniteNumber(item.waitZ) ? item.waitZ : item.z,
+      })),
+  };
+}
+
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
+  if (parsed.version === 5) {
+    return {
+      ...parsed,
+      version: SAVE_VERSION,
+      bloodline: { companions: [] },
+    };
+  }
   if (parsed.version === 4) {
     return {
       ...parsed,
       version: SAVE_VERSION,
       tribes: [],
+      bloodline: { companions: [] },
     };
   }
   if (parsed.version === 3) {
@@ -119,6 +153,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       version: SAVE_VERSION,
       progress: sanitizeProgress(parsed.progress),
       tribes: [],
+      bloodline: { companions: [] },
     };
   }
   if (parsed.version === 2) {
@@ -130,6 +165,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       player: parsed.player ? { ...parsed.player, blood, hunger: blood } : parsed.player,
       progress: sanitizeProgress(undefined),
       tribes: [],
+      bloodline: { companions: [] },
     };
   }
   if (parsed.version === 1 || parsed.version === undefined) {
@@ -140,6 +176,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       player: parsed.player ? { ...parsed.player, blood: 100, hunger: 100 } : parsed.player,
       progress: sanitizeProgress(undefined),
       tribes: [],
+      bloodline: { companions: [] },
     };
   }
   return null;

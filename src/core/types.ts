@@ -1,4 +1,4 @@
-export type GameMode = "title" | "creator" | "playing" | "paused" | "powers";
+export type GameMode = "title" | "creator" | "playing" | "paused" | "powers" | "turning" | "commands" | "bloodline";
 
 export type BodyBuild = "slender" | "balanced" | "powerful" | "gaunt";
 export type FaceShape = "sharp" | "soft" | "ancient" | "noble";
@@ -54,6 +54,23 @@ export interface SaveGame {
     stage: number;
     age: number;
   }[];
+  bloodline: {
+    companions: {
+      id: string;
+      name: string;
+      x: number;
+      z: number;
+      facing: number;
+      health: number;
+      maxHealth: number;
+      blood: number;
+      xp: number;
+      level: number;
+      command: string;
+      waitX: number;
+      waitZ: number;
+    }[];
+  };
 }
 
 export interface AnimState {
