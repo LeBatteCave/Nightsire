@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { terrainHeight } from "../world/Terrain";
+import { terrainHeight } from "../world/Height";
 
 export class FollowCamera {
   yaw = 0;
@@ -12,6 +12,7 @@ export class FollowCamera {
   constructor(readonly camera: THREE.PerspectiveCamera) {}
 
   applyLook(lookX: number, lookY: number): void {
+    if (lookX === 0 && lookY === 0) return;
     this.yaw -= lookX * this.sensitivity;
     this.pitch += lookY * this.sensitivity;
     this.pitch = THREE.MathUtils.clamp(this.pitch, this.minPitch, this.maxPitch);

@@ -27,10 +27,21 @@ body,
   font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
 }
 
+#app {
+  position: relative;
+}
+
 #game-canvas {
   display: block;
   width: 100%;
   height: 100%;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+#ui-root {
+  z-index: 1;
 }
 
 #ui-root,
@@ -44,13 +55,23 @@ body,
   pointer-events: none;
 }
 
-.screen,
-.hud,
+.title-screen,
+.pause-screen,
 .menu-btn,
 .choice-btn,
 .swatch,
-input {
+input,
+.creator-panel,
+.creator-actions,
+.creator-header {
   pointer-events: auto;
+}
+
+.hud,
+.creator-screen,
+.creator-layout,
+.creator-stage {
+  pointer-events: none;
 }
 
 .screen[hidden],
@@ -285,10 +306,33 @@ input {
   left: 20px;
 }
 
-.hud-name {
+.hud-name,
+.hud-time,
+.hud-shelter {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--gold);
+}
+
+.hud-time,
+.hud-shelter {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.hud-shelter.danger {
+  color: #f0a0a6;
+}
+
+.burn-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  background: radial-gradient(ellipse at center, rgba(180, 30, 20, 0.08), rgba(140, 10, 10, 0.42));
+  box-shadow: inset 0 0 80px rgba(180, 20, 20, 0.55);
 }
 
 .hud-bars {

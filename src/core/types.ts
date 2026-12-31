@@ -36,6 +36,7 @@ export interface SaveGame {
   character: CharacterAppearance;
   player: PlayerSave;
   camera: CameraSave;
+  timeOfDay: number;
 }
 
 export interface AnimState {
