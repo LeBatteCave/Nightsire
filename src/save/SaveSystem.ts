@@ -1,7 +1,7 @@
 import type { PlayerSave, SaveGame } from "../core/types";
 import { sanitizeAppearance } from "../data/appearance";
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const SAVE_KEY = "nightsire.save";
 const LEGACY_SAVE_KEY = "nightsire.save.v1";
 
@@ -49,6 +49,7 @@ export function loadSave(): SaveGame | null {
       progress: sanitizeProgress(migrated.progress),
       tribes: sanitizeTribes(migrated.tribes),
       bloodline: sanitizeBloodline(migrated.bloodline),
+      ages: sanitizeAges(migrated.ages),
     };
   } catch {
     return null;
@@ -65,6 +66,7 @@ export function writeSave(save: SaveGame): void {
     progress: sanitizeProgress(save.progress),
     tribes: sanitizeTribes(save.tribes),
     bloodline: sanitizeBloodline(save.bloodline),
+    ages: sanitizeAges(save.ages),
   };
   localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
 }
@@ -104,6 +106,7 @@ function sanitizeTribes(tribes: SaveGame["tribes"] | undefined): SaveGame["tribe
       population: isFiniteNumber(tribe.population) ? tribe.population : 6,
       stage: isFiniteNumber(tribe.stage) ? tribe.stage : 0,
       age: isFiniteNumber(tribe.age) ? tribe.age : 0,
+      myth: tribe.myth === "god" || tribe.myth === "demon" || tribe.myth === "spirit" ? tribe.myth : "none",
     }));
 }
 
@@ -131,12 +134,29 @@ function sanitizeBloodline(bloodline: SaveGame["bloodline"] | undefined): SaveGa
   };
 }
 
+function sanitizeAges(ages: SaveGame["ages"] | undefined): SaveGame["ages"] {
+  return {
+    eraId: typeof ages?.eraId === "string" ? ages.eraId : "dawn",
+    daysPassed: isFiniteNumber(ages?.daysPassed) ? Math.max(0, ages.daysPassed) : 0,
+    seenEra: typeof ages?.seenEra === "string" ? ages.seenEra : "dawn",
+  };
+}
+
 function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<SaveGame> | null {
+  const ages = { eraId: "dawn", daysPassed: 0, seenEra: "dawn" };
+  if (parsed.version === 6) {
+    return {
+      ...parsed,
+      version: SAVE_VERSION,
+      ages,
+    };
+  }
   if (parsed.version === 5) {
     return {
       ...parsed,
       version: SAVE_VERSION,
       bloodline: { companions: [] },
+      ages,
     };
   }
   if (parsed.version === 4) {
@@ -145,6 +165,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       version: SAVE_VERSION,
       tribes: [],
       bloodline: { companions: [] },
+      ages,
     };
   }
   if (parsed.version === 3) {
@@ -154,6 +175,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       progress: sanitizeProgress(parsed.progress),
       tribes: [],
       bloodline: { companions: [] },
+      ages,
     };
   }
   if (parsed.version === 2) {
@@ -166,6 +188,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       progress: sanitizeProgress(undefined),
       tribes: [],
       bloodline: { companions: [] },
+      ages,
     };
   }
   if (parsed.version === 1 || parsed.version === undefined) {
@@ -177,6 +200,7 @@ function migrate(parsed: Partial<SaveGame> & { version?: number }): Partial<Save
       progress: sanitizeProgress(undefined),
       tribes: [],
       bloodline: { companions: [] },
+      ages,
     };
   }
   return null;

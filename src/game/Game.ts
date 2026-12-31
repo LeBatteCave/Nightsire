@@ -15,7 +15,7 @@ import { TitleScreen } from "../ui/TitleScreen";
 import { PostFX } from "../render/PostFX";
 import { loadQuality, QUALITY, saveQuality, type QualityLevel } from "../render/Quality";
 import { SPAWN, terrainHeight } from "../world/Height";
-import { SkyCycle, type SkyState } from "../world/SkyCycle";
+import { DAY_LENGTH, SkyCycle, type SkyState } from "../world/SkyCycle";
 import { NEW_GAME_TIME, SUNLIGHT_DAMAGE_ENABLED } from "../world/Rules";
 import { sunlightExposure, type ShelterKind } from "../world/Sunlight";
 import { World } from "../world/World";
@@ -28,6 +28,8 @@ import { CHUNK_SIZE } from "../world/Height";
 import { Tribes } from "../tribes/Tribes";
 import { Bloodline, bloodlineUnlocked, maxCompanions, type CompanionCommand } from "../bloodline/Bloodline";
 import { BloodlinePanel, CommandMenu, TurnChoice } from "../ui/BloodlineUI";
+import { Ages } from "../ages/Eras";
+import { EraCard } from "../ui/EraCard";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -76,6 +78,8 @@ export class Game {
   private readonly wildlife = new Wildlife(this.world);
   private readonly tribes = new Tribes(this.world);
   private readonly bloodline = new Bloodline(this.world);
+  private readonly ages = new Ages();
+  private eraCard: EraCard;
   private readonly audio = new AudioCues();
   private feedPrompt = "";
   private tribePanel = "";
@@ -168,6 +172,7 @@ export class Game {
       },
       () => this.closeBloodline(),
     );
+    this.eraCard = new EraCard(uiRoot, () => this.closeEraCard());
     this.hud = new HUD(uiRoot);
 
     this.input.attach(canvas);
@@ -211,12 +216,18 @@ export class Game {
         unlocked: bloodlineUnlocked(this.progress.level, this.progress.influence),
         holdingTurn: this.tribes.holdingTurn(),
         mode: this.mode,
+        ages: this.ages.toSave(),
+        era: this.ages.current().name,
       }),
       setBlood: (blood: number) => {
         if (this.controller) this.controller.blood = blood;
       },
       addXp: (amount: number) => this.progress.addXp(amount),
       addInfluence: (amount: number) => this.progress.addInfluence(amount),
+      advanceDays: (amount: number) => {
+        this.ages.advanceDays(amount);
+        this.checkEra();
+      },
       setCommand: (command: CompanionCommand) => this.bloodline.setCommand(command),
       nearestHuman: () => this.tribes.nearestLiving(this.controller?.position.x ?? 0, this.controller?.position.z ?? 0),
     };
@@ -342,6 +353,11 @@ export class Game {
       if (menu.powers || this.input.consumePause() || pad.powersPressed || pad.backPressed || pad.pausePressed) {
         this.closePowers();
       }
+    } else if (this.mode === "era") {
+      const menu = this.input.poll();
+      if (this.input.consumePause() || pad.confirmPressed || pad.backPressed || pad.pausePressed || menu.feed) {
+        this.closeEraCard();
+      }
     } else if (this.mode === "turning" || this.mode === "commands" || this.mode === "bloodline") {
       const menu = this.input.poll();
       if (this.mode === "commands" && (menu.commands || pad.commandsPressed || this.input.consumePause() || pad.backPressed || pad.pausePressed)) {
@@ -359,7 +375,7 @@ export class Game {
     if (pausedAtStart && this.mode === "paused" && pad.pausePressed) this.resume();
     this.fxTime += dt;
     this.world.tick(dt);
-    if (this.mode === "paused" || this.mode === "powers" || this.mode === "turning" || this.mode === "commands" || this.mode === "bloodline") {
+    if (this.mode === "paused" || this.mode === "powers" || this.mode === "turning" || this.mode === "commands" || this.mode === "bloodline" || this.mode === "era") {
       this.updateSky(0, false);
       this.renderWorld();
     } else if (this.mode === "creator") {
@@ -433,6 +449,9 @@ export class Game {
     if ((state.carry || pad.carryPressed) && this.progress.has("strength_throw")) this.tryCarry();
     this.controller.update(dt, state, this.follow.yaw, jump);
     this.updateSky(dt, true);
+    this.ages.advanceDays(dt / DAY_LENGTH);
+    this.checkEra();
+    if (this.mode !== "playing") return;
     this.applySunlight(dt);
     this.updateSurvival(dt, state);
     this.follow.update(this.controller.position, this.controller.lookHeight(), dt);
@@ -455,7 +474,7 @@ export class Game {
       hungerLabel(this.controller.blood),
       this.feedPrompt,
       this.causeTimer > 0 ? this.controller.damageCause : "",
-      `Level ${this.progress.level} · Influence ${this.progress.influence}`,
+      `Level ${this.progress.level} · Influence ${this.progress.influence} · ${this.ages.current().name}`,
       this.progress.notice || this.senseText(),
       this.tribePanel,
       this.bloodlineText,
@@ -502,9 +521,10 @@ export class Game {
     this.feedPrompt = tribe.feedPrompt ?? result.feedPrompt ?? "";
     this.tribePanel = tribe.panel ?? "";
     if (tribe.playerDamage > 0) {
-      this.controller.takeDamage(tribe.playerDamage, "Spear");
+      this.controller.takeDamage(tribe.playerDamage, tribe.rite ? "Ward" : "Spear");
       this.audio.play("hurt");
     }
+    if (tribe.rite) this.progress.show(tribe.rite);
     if (tribe.fedBlood > 0) {
       this.controller.feed(tribe.fedBlood);
       this.progress.addXp(28);
@@ -592,9 +612,11 @@ export class Game {
                 ? this.turnChoice.root
                 : this.mode === "commands"
                   ? this.commands.root
-                  : this.mode === "bloodline"
-                    ? this.bloodlinePanel.root
-                    : null;
+              : this.mode === "bloodline"
+                ? this.bloodlinePanel.root
+                : this.mode === "era"
+                  ? this.eraCard.root
+                  : null;
     if (!root || root.hidden) return;
     if (pad.navX !== 0 || pad.navY !== 0) {
       this.usingGamepad = true;
@@ -610,6 +632,7 @@ export class Game {
       if (this.mode === "powers") this.closePowers();
       if (this.mode === "commands") this.closeCommands();
       if (this.mode === "bloodline") this.closeBloodline();
+      if (this.mode === "era") this.closeEraCard();
     }
   }
 
@@ -768,6 +791,7 @@ export class Game {
     this.turnChoice.setVisible(false);
     this.commands.setVisible(false);
     this.bloodlinePanel.setVisible(false);
+    this.eraCard.setVisible(false);
     this.title.setVisible(true, loadSave() !== null);
     this.creator.setVisible(false);
     this.pause.setVisible(false);
@@ -799,7 +823,8 @@ export class Game {
     this.nightVision = false;
     this.senses = false;
     this.wildlife.reset();
-    this.tribes.reset();
+    this.ages.reset();
+    this.tribes.reset(undefined, this.ages.current(), this.ages.index());
     this.bloodline.reset();
     this.bloodlineAnnounced = false;
     this.spawnPlayer(SPAWN.x, 0, SPAWN.z, 0, 100, 100);
@@ -824,7 +849,15 @@ export class Game {
       explored: save.progress.explored,
     });
     this.wildlife.reset();
-    this.tribes.reset(save.tribes);
+    this.ages.reset(save.ages);
+    this.tribes.reset(
+      save.tribes.map((tribe) => ({
+        ...tribe,
+        myth: tribe.myth === "god" || tribe.myth === "demon" || tribe.myth === "spirit" ? tribe.myth : "none",
+      })),
+      this.ages.current(),
+      this.ages.index(),
+    );
     this.bloodline.reset({
       companions: save.bloodline.companions.map((item) => ({
         ...item,
@@ -882,6 +915,7 @@ export class Game {
     this.turnChoice.setVisible(false);
     this.commands.setVisible(false);
     this.bloodlinePanel.setVisible(false);
+    this.eraCard.setVisible(false);
     this.hud.setVisible(true);
     this.input.requestPointerLock();
   }
@@ -892,6 +926,7 @@ export class Game {
     this.input.setLookEnabled(false);
     this.input.exitPointerLock();
     this.menuNav.reset(this.pause.root);
+    this.pause.setEra(`${this.ages.current().name} · Day ${Math.floor(this.ages.daysPassed) + 1}`);
     this.pause.setVisible(true);
     this.hud.setVisible(false);
   }
@@ -933,9 +968,46 @@ export class Game {
       progress: this.progress.toSave(),
       tribes: this.tribes.toSave(),
       bloodline: this.bloodline.toSave(),
+      ages: this.ages.toSave(),
     };
     writeSave(save);
     if (this.mode === "paused") this.pause.showSaved();
+  }
+
+  private checkEra(): void {
+    let changed = false;
+    for (let step = 0; step < 8; step += 1) {
+      const next = this.ages.consider(this.progress.influence);
+      if (!next) break;
+      this.tribes.applyEra(next, this.ages.index(), this.tribes.toSave());
+      changed = true;
+    }
+    if (!changed) {
+      if (this.ages.needsCard() && this.mode === "playing") this.openEraCard();
+      return;
+    }
+    this.progress.show(`${this.ages.current().name} begins.`);
+    if (this.mode === "playing") this.openEraCard();
+  }
+
+  private openEraCard(): void {
+    if (this.mode !== "playing") return;
+    this.mode = "era";
+    this.input.setLookEnabled(false);
+    this.input.exitPointerLock();
+    this.hud.setVisible(false);
+    this.eraCard.show(this.ages.current());
+    this.menuNav.reset(this.eraCard.root);
+  }
+
+  private closeEraCard(): void {
+    if (this.mode !== "era") return;
+    this.ages.markSeen();
+    this.mode = "playing";
+    this.eraCard.setVisible(false);
+    this.hud.setVisible(true);
+    this.input.setLookEnabled(true);
+    this.input.requestPointerLock();
   }
 
   private canTurn(): boolean {

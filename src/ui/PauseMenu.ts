@@ -4,6 +4,7 @@ import type { QualityLevel } from "../render/Quality";
 export class PauseMenu {
   readonly root: HTMLElement;
   private status: HTMLElement;
+  private eraEl: HTMLElement;
   private qualityButtons: HTMLButtonElement[] = [];
 
   constructor(
@@ -18,6 +19,8 @@ export class PauseMenu {
     this.root = el("div", "screen pause-screen");
     const panel = el("div", "pause-panel");
     panel.append(el("p", "eyebrow", "The night waits"), el("h2", "", "Paused"));
+    this.eraEl = el("p", "era-indicator", "Dawn era");
+    panel.append(this.eraEl);
     const actions = el("div", "menu-actions");
     const resume = el("button", "menu-btn primary", "Resume");
     resume.type = "button";
@@ -68,5 +71,9 @@ export class PauseMenu {
 
   showSaved(): void {
     this.status.textContent = "Saved.";
+  }
+
+  setEra(text: string): void {
+    this.eraEl.textContent = text;
   }
 }

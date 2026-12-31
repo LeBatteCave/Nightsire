@@ -1,4 +1,4 @@
-export type GameMode = "title" | "creator" | "playing" | "paused" | "powers" | "turning" | "commands" | "bloodline";
+export type GameMode = "title" | "creator" | "playing" | "paused" | "powers" | "turning" | "commands" | "bloodline" | "era";
 
 export type BodyBuild = "slender" | "balanced" | "powerful" | "gaunt";
 export type FaceShape = "sharp" | "soft" | "ancient" | "noble";
@@ -53,6 +53,7 @@ export interface SaveGame {
     population: number;
     stage: number;
     age: number;
+    myth: string;
   }[];
   bloodline: {
     companions: {
@@ -70,6 +71,11 @@ export interface SaveGame {
       waitX: number;
       waitZ: number;
     }[];
+  };
+  ages: {
+    eraId: string;
+    daysPassed: number;
+    seenEra: string;
   };
 }
 
