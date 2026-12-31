@@ -6,6 +6,7 @@ export class PauseMenu {
   readonly root: HTMLElement;
   private status: HTMLElement;
   private eraEl: HTMLElement;
+  private settings: HTMLElement;
   private qualityButtons: HTMLButtonElement[] = [];
   private goreButtons: HTMLButtonElement[] = [];
   private nudityButtons: HTMLButtonElement[] = [];
@@ -31,10 +32,18 @@ export class PauseMenu {
     const save = el("button", "menu-btn", "Save");
     save.type = "button";
     save.addEventListener("click", onSave);
-    const quit = el("button", "menu-btn", "Return to title");
+    const settingsBtn = el("button", "menu-btn", "Settings");
+    settingsBtn.type = "button";
+    settingsBtn.addEventListener("click", () => {
+      this.settings.hidden = !this.settings.hidden;
+    });
+    const quit = el("button", "menu-btn", "Quit");
     quit.type = "button";
     quit.addEventListener("click", onQuit);
-    actions.append(resume, save, quit);
+    actions.append(resume, save, settingsBtn, quit);
+
+    this.settings = el("div", "pause-settings");
+    this.settings.hidden = true;
 
     const quality = el("div", "quality-row");
     quality.append(el("span", "choice-label", "Graphics"));
@@ -74,9 +83,10 @@ export class PauseMenu {
       nudityRow.append(btn);
     });
     nudity.append(nudityRow);
+    this.settings.append(quality, gore, nudity);
 
     this.status = el("p", "save-status");
-    panel.append(actions, quality, gore, nudity, this.status);
+    panel.append(actions, this.settings, this.status);
     this.root.append(panel);
     parent.append(this.root);
   }
@@ -101,7 +111,10 @@ export class PauseMenu {
 
   setVisible(visible: boolean): void {
     this.root.hidden = !visible;
-    if (!visible) this.status.textContent = "";
+    if (!visible) {
+      this.status.textContent = "";
+      this.settings.hidden = true;
+    }
   }
 
   showSaved(): void {

@@ -35,7 +35,7 @@ import { AgeGate } from "../ui/AgeGate";
 import { Gore } from "../survival/Gore";
 import { acknowledgeAge, ageAcknowledged, loadGore, loadNudity, saveGore, saveNudity, type GoreLevel } from "../settings/Content";
 import { CampLife } from "../camp/CampLife";
-import { InventoryPanel } from "../ui/InventoryPanel";
+import { GameMenu } from "../ui/GameMenu";
 
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -77,7 +77,8 @@ export class Game {
   private readonly wildlife = new Wildlife(this.world);
   private readonly tribes = new Tribes(this.world);
   private readonly campLife = new CampLife();
-  private inventory!: InventoryPanel;
+  private inventory!: GameMenu;
+  private padKind: "keyboard" | "xbox" | "ps5" | "pad" = "keyboard";
   private readonly ages = new Ages();
   private eraCard: EraCard;
   private ageGate: AgeGate;
@@ -168,7 +169,7 @@ export class Game {
     this.ageGate = new AgeGate(uiRoot, () => this.acceptAge());
     this.eraCard = new EraCard(uiRoot, () => this.closeEraCard());
     this.hud = new HUD(uiRoot);
-    this.inventory = new InventoryPanel(uiRoot, this.campLife, (recipe) => {
+    this.inventory = new GameMenu(uiRoot, this.campLife, this.progress, (recipe) => {
       if (!this.controller) return;
       const message = this.campLife.craft(recipe, this.controller.position.x + 1.4, this.controller.position.z);
       this.progress.show(message);
@@ -432,13 +433,14 @@ export class Game {
         this.inventory.setOpen(false);
         return;
       }
+      if (pad.navX !== 0) this.inventory.cycleTab(pad.navX > 0 ? 1 : -1);
       if (pad.navY !== 0) this.inventory.move(pad.navY > 0 ? 1 : -1);
       if (pad.confirmPressed) this.inventory.craftSelected();
       this.input.poll();
       return;
     }
     if (this.input.consumeInventory() || pad.inventoryPressed) {
-      this.inventory.setOpen(true);
+      this.inventory.setOpen(true, "inventory");
       return;
     }
     if (this.input.consumePause() || pad.pausePressed) {
@@ -446,9 +448,12 @@ export class Game {
       return;
     }
     const state = this.mergePad(this.input.poll(), pad);
-    if (pad.using) this.usingGamepad = true;
-    else if (state.forward || state.back || state.left || state.right || state.lookX !== 0 || state.lookY !== 0) {
+    if (pad.using) {
+      this.usingGamepad = true;
+      this.padKind = pad.kind;
+    } else if (state.forward || state.back || state.left || state.right || state.lookX !== 0 || state.lookY !== 0) {
       this.usingGamepad = false;
+      this.padKind = "keyboard";
     }
     const jump = this.input.consumeJump() || pad.jumpPressed;
     this.follow.applyLook(state.lookX, state.lookY);
@@ -504,6 +509,7 @@ export class Game {
       this.shelterLabel(),
       SUNLIGHT_DAMAGE_ENABLED && this.controller.burning,
       this.usingGamepad,
+      this.padKind,
       hungerLabel(this.controller.blood),
       this.feedPrompt,
       this.causeTimer > 0 ? this.controller.damageCause : "",
@@ -966,6 +972,7 @@ export class Game {
     this.eraCard.setVisible(false);
     this.introOverlay.hidden = true;
     this.hud.setVisible(true);
+    this.hud.showMenuHints();
     this.input.requestPointerLock();
   }
 

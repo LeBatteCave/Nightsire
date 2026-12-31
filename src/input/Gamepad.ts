@@ -15,6 +15,7 @@ export interface PadFrame {
   gatherPressed: boolean;
   inventoryPressed: boolean;
   pausePressed: boolean;
+  kind: "keyboard" | "xbox" | "ps5" | "pad";
   confirmPressed: boolean;
   backPressed: boolean;
   navX: number;
@@ -84,8 +85,9 @@ export class GamepadInput {
       feedPressed: just(3),
       dodgePressed: just(4),
       gatherPressed: just(5),
-      inventoryPressed: just(8),
+      inventoryPressed: just(8) || just(17),
       pausePressed: just(9),
+      kind: padKind(pad.id),
       confirmPressed: just(0),
       backPressed: just(1),
       navX,
@@ -122,6 +124,13 @@ export class GamepadInput {
   }
 }
 
+function padKind(id: string): PadFrame["kind"] {
+  const text = id.toLowerCase();
+  if (text.includes("dualsense") || text.includes("dualshock") || text.includes("playstation") || text.includes("054c")) return "ps5";
+  if (text.includes("xbox") || text.includes("xinput") || text.includes("045e")) return "xbox";
+  return "pad";
+}
+
 function emptyPad(using: boolean): PadFrame {
   return {
     connected: false,
@@ -140,6 +149,7 @@ function emptyPad(using: boolean): PadFrame {
     gatherPressed: false,
     inventoryPressed: false,
     pausePressed: false,
+    kind: "keyboard",
     confirmPressed: false,
     backPressed: false,
     navX: 0,

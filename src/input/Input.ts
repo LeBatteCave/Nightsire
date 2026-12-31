@@ -108,7 +108,10 @@ export class KeyboardMouseInput implements InputSource {
     if (event.code === "KeyF") this.attackQueued = true;
     if (event.code === "KeyR") this.feedQueued = true;
     if (event.code === "KeyG") this.gatherQueued = true;
-    if (event.code === "KeyI") this.inventoryQueued = true;
+    if (event.code === "KeyI" || event.code === "Tab") {
+      this.inventoryQueued = true;
+      if (event.code === "Tab") event.preventDefault();
+    }
     if (event.code === "KeyX" || event.code === "AltLeft" || event.code === "AltRight") {
       this.dodgeQueued = true;
       event.preventDefault();

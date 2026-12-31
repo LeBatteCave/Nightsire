@@ -15,6 +15,9 @@ export class HUD {
   private levelEl: HTMLElement;
   private noticeEl: HTMLElement;
   private tribeEl: HTMLElement;
+  private menuHint: HTMLElement;
+  private hintTimer = 0;
+  private hintKind = "";
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "hud");
@@ -42,7 +45,9 @@ export class HUD {
     this.levelEl = el("div", "hud-level", "Level 1");
     this.noticeEl = el("div", "level-notice");
     this.tribeEl = el("div", "tribe-panel");
-    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.tribeEl, this.promptEl, this.causeEl, this.lockHint, this.controls);
+    this.menuHint = el("div", "menu-hint");
+    this.menuHint.hidden = true;
+    this.root.append(this.burn, top, bars, this.levelEl, this.noticeEl, this.tribeEl, this.promptEl, this.causeEl, this.lockHint, this.controls, this.menuHint);
     parent.append(this.root);
   }
 
@@ -59,6 +64,7 @@ export class HUD {
     shelter: string,
     burning: boolean,
     usingGamepad = false,
+    padKind: "keyboard" | "xbox" | "ps5" | "pad" = "keyboard",
     hunger = "",
     prompt = "",
     cause = "",
@@ -73,9 +79,15 @@ export class HUD {
     this.lockHint.textContent = usingGamepad
       ? "Left stick move · Right stick look · A jump · B crouch · Start pause"
       : "Hold left or right mouse and drag to look · Q/E or arrows also turn";
-    this.controls.textContent = usingGamepad
-      ? "L3 or R2 run · Square attack · Triangle feed · R1 gather · Select inventory · Start pause"
-      : "WASD move · F claw · R feed · G gather · I inventory · X dodge · Esc pause";
+    const kind = usingGamepad ? padKind : "keyboard";
+    this.controls.textContent = hintLine(kind);
+    if (kind !== this.hintKind) {
+      this.hintKind = kind;
+      this.hintTimer = 4.5;
+      this.menuHint.textContent = hintLine(kind);
+    }
+    this.hintTimer = Math.max(0, this.hintTimer - 0.016);
+    this.menuHint.hidden = this.hintTimer <= 0;
     this.timeEl.textContent = timeLabel;
     this.shelterEl.textContent = hunger ? `${shelter} · ${hunger}` : shelter;
     this.promptEl.textContent = prompt;
@@ -91,6 +103,11 @@ export class HUD {
     this.burn.style.opacity = burning ? "1" : "0";
   }
 
+  showMenuHints(): void {
+    this.hintTimer = 4.5;
+    this.menuHint.hidden = false;
+  }
+
   private bar(label: string, kind: string): HTMLElement {
     const wrap = el("div", `bar ${kind}`);
     wrap.append(el("span", "bar-label", label));
@@ -99,4 +116,11 @@ export class HUD {
     wrap.append(track);
     return wrap;
   }
+}
+
+function hintLine(kind: "keyboard" | "xbox" | "ps5" | "pad"): string {
+  if (kind === "ps5") return "Touchpad menu · Options pause · Square attack · Triangle feed · R1 gather";
+  if (kind === "xbox") return "View menu · Menu pause · X attack · Y feed · RB gather";
+  if (kind === "pad") return "View or touchpad menu · Start pause · Attack · Feed · Gather";
+  return "Tab menu · Esc pause · F claw · R feed · G gather · I inventory";
 }
