@@ -460,20 +460,18 @@ export class Game {
     if (this.inventory.open) {
       if (this.input.consumePause() || pad.pausePressed || pad.backPressed || this.input.consumeInventory() || pad.inventoryPressed) {
         this.inventory.setOpen(false);
+        this.menuNav.clear();
         this.tickTutorial();
         return;
       }
-      if (pad.navX !== 0) this.inventory.cycleTab(pad.navX > 0 ? 1 : -1);
-      if (pad.navY !== 0) this.inventory.move(pad.navY > 0 ? 1 : -1);
-      if (pad.confirmPressed) this.inventory.craftSelected();
+      if (pad.dodgePressed) this.shiftGameMenuTab(-1);
+      if (pad.gatherPressed) this.shiftGameMenuTab(1);
       this.input.poll();
       this.tickTutorial();
       return;
     }
     if (this.input.consumeInventory() || pad.inventoryPressed) {
-      this.inventory.setOpen(true, "inventory");
-      this.tutorial.state.menuOpened = true;
-      this.input.exitPointerLock();
+      this.openGameMenu();
       return;
     }
     if (this.input.consumePause() || pad.pausePressed) {
@@ -706,6 +704,20 @@ export class Game {
 
   private handleMenuPad(pad: PadFrame): void {
     if (this.mode === "playing") {
+      if (this.inventory.open) {
+        if (pad.navX !== 0 || pad.navY !== 0) {
+          this.usingGamepad = true;
+          this.menuNav.move(this.inventory.root, pad.navX, pad.navY);
+          this.enterFocusedMenuTab();
+        }
+        if (pad.confirmPressed) {
+          this.usingGamepad = true;
+          this.menuNav.confirm(this.inventory.root);
+          this.enterFocusedMenuTab();
+          if (this.inventory.open) this.menuNav.refresh(this.inventory.root);
+        }
+        return;
+      }
       this.menuNav.clear();
       return;
     }
@@ -1037,12 +1049,30 @@ export class Game {
     if (this.mode !== "playing") return;
     if (this.inventory.open) {
       this.inventory.setOpen(false);
+      this.menuNav.clear();
       this.canvas.focus();
       return;
     }
+    this.openGameMenu();
+  }
+
+  private openGameMenu(): void {
     this.inventory.setOpen(true, "inventory");
     this.tutorial.state.menuOpened = true;
     this.input.exitPointerLock();
+    this.menuNav.focusLabel(this.inventory.root, "Inventory");
+  }
+
+  private shiftGameMenuTab(delta: number): void {
+    this.inventory.cycleTab(delta);
+    const label = this.inventory.root.querySelector(".menu-tabs .selected")?.textContent ?? "Inventory";
+    this.menuNav.focusLabel(this.inventory.root, label);
+  }
+
+  private enterFocusedMenuTab(): void {
+    const focused = this.inventory.root.querySelector<HTMLElement>(".menu-tabs .pad-focus");
+    const tab = focused?.dataset.tab;
+    if (tab === "inventory" || tab === "leveling" || tab === "building") this.inventory.setTab(tab);
   }
 
   private pauseGame(): void {
