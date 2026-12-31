@@ -12,13 +12,6 @@ export interface PadFrame {
   attackPressed: boolean;
   feedPressed: boolean;
   dodgePressed: boolean;
-  powersPressed: boolean;
-  dashPressed: boolean;
-  visionPressed: boolean;
-  sensesPressed: boolean;
-  carryPressed: boolean;
-  commandsPressed: boolean;
-  bloodlinePressed: boolean;
   pausePressed: boolean;
   confirmPressed: boolean;
   backPressed: boolean;
@@ -88,13 +81,6 @@ export class GamepadInput {
       attackPressed: just(2),
       feedPressed: just(3),
       dodgePressed: just(4),
-      powersPressed: just(8),
-      dashPressed: just(5),
-      visionPressed: just(12),
-      sensesPressed: just(13),
-      carryPressed: just(11),
-      commandsPressed: just(6),
-      bloodlinePressed: false,
       pausePressed: just(9),
       confirmPressed: just(0),
       backPressed: just(1),
@@ -147,13 +133,6 @@ function emptyPad(using: boolean): PadFrame {
     attackPressed: false,
     feedPressed: false,
     dodgePressed: false,
-    powersPressed: false,
-    dashPressed: false,
-    visionPressed: false,
-    sensesPressed: false,
-    carryPressed: false,
-    commandsPressed: false,
-    bloodlinePressed: false,
     pausePressed: false,
     confirmPressed: false,
     backPressed: false,

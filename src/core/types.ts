@@ -1,4 +1,4 @@
-export type GameMode = "title" | "creator" | "intro" | "playing" | "paused" | "powers" | "turning" | "commands" | "bloodline" | "era";
+export type GameMode = "title" | "creator" | "intro" | "playing" | "paused" | "era";
 
 export type BodyBuild = "slender" | "balanced" | "powerful" | "gaunt";
 export type FaceShape = "sharp" | "soft" | "ancient" | "noble";
@@ -43,7 +43,6 @@ export interface SaveGame {
     level: number;
     points: number;
     powers: string[];
-    influence: number;
     explored: string[];
   };
   tribes: {
@@ -55,26 +54,10 @@ export interface SaveGame {
     age: number;
     myth: string;
   }[];
-  bloodline: {
-    companions: {
-      id: string;
-      name: string;
-      x: number;
-      z: number;
-      facing: number;
-      health: number;
-      maxHealth: number;
-      blood: number;
-      xp: number;
-      level: number;
-      command: string;
-      waitX: number;
-      waitZ: number;
-    }[];
-  };
   ages: {
     eraId: string;
     daysPassed: number;
+    deeds: number;
     seenEra: string;
   };
 }

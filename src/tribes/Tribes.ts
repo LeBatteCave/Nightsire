@@ -33,7 +33,6 @@ export interface TribeResult {
   hit: boolean;
   panel: string | null;
   offeringBlood: number;
-  turnOffer: boolean;
   rite: string | null;
 }
 
@@ -43,7 +42,7 @@ interface Member {
   z: number;
   facing: number;
   health: number;
-  state: "routine" | "flee" | "hide" | "fight" | "worship" | "rite" | "down" | "fed" | "held";
+  state: "routine" | "flee" | "hide" | "fight" | "worship" | "rite" | "down" | "fed";
   model: THREE.Group;
   spear: THREE.Mesh;
   torch: THREE.Mesh;
@@ -86,7 +85,6 @@ export class Tribes {
   private feedTarget: Member | null = null;
   private feedTribe: Tribe | null = null;
   private feedTimer = 0;
-  private held: { member: Member; tribe: Tribe } | null = null;
   private era: EraDef = ERAS[0]!;
   private eraIndex = 0;
 
@@ -135,7 +133,7 @@ export class Tribes {
       reverence: Math.round(tribe.reverence),
       population: tribe.population,
       stage: tribe.stage,
-      members: tribe.members.filter((member) => member.state !== "fed" && member.state !== "held").length,
+      members: tribe.members.filter((member) => member.state !== "fed").length,
       myth: tribe.myth,
     }));
   }
@@ -185,7 +183,7 @@ export class Tribes {
     let bestDist = Infinity;
     for (const tribe of this.tribes) {
       for (const member of tribe.members) {
-        if (member.state === "fed" || member.state === "held") continue;
+        if (member.state === "fed") continue;
         const dist = Math.hypot(member.x - x, member.z - z);
         if (dist < bestDist) {
           best = { x: member.x, z: member.z };
@@ -205,49 +203,11 @@ export class Tribes {
     }
   }
 
-  notePowerSeen(x: number, z: number, influence: number): void {
+  noteSeen(x: number, z: number): void {
     for (const tribe of this.tribes) {
       if (Math.hypot(tribe.x - x, tribe.z - z) < 22) {
-        tribe.reverence = clamp(tribe.reverence + 6 + influence * 0.05);
         tribe.fear = clamp(tribe.fear + 4);
-      }
-    }
-  }
-
-  holdingTurn(): boolean {
-    return this.held !== null;
-  }
-
-  drainHeld(): number {
-    if (!this.held) return 0;
-    const { member, tribe } = this.held;
-    member.state = "fed";
-    member.model.visible = false;
-    tribe.population = Math.max(1, tribe.population - 1);
-    tribe.fear = clamp(tribe.fear + 16);
-    tribe.reverence = clamp(tribe.reverence + 4);
-    this.held = null;
-    return 22;
-  }
-
-  takeHeld(): { tribeId: string; x: number; z: number } | null {
-    if (!this.held) return null;
-    const { member, tribe } = this.held;
-    member.state = "fed";
-    member.model.visible = false;
-    tribe.population = Math.max(1, tribe.population - 1);
-    tribe.fear = clamp(tribe.fear + 14);
-    tribe.reverence = clamp(tribe.reverence + 12);
-    const taken = { tribeId: tribe.id, x: member.x, z: member.z };
-    this.held = null;
-    return taken;
-  }
-
-  noteCompanionSeen(x: number, z: number): void {
-    for (const tribe of this.tribes) {
-      if (Math.hypot(tribe.x - x, tribe.z - z) < 18) {
-        tribe.fear = clamp(tribe.fear + 0.4);
-        tribe.reverence = clamp(tribe.reverence + 0.15);
+        tribe.reverence = clamp(tribe.reverence + 2);
       }
     }
   }
@@ -256,27 +216,12 @@ export class Tribes {
     dt: number,
     player: PlayerPresence,
     night: boolean,
-    influence: number,
     attack: boolean,
     feed: boolean,
-    canTurn = false,
   ): TribeResult {
-    if (this.held) {
-      this.place(this.held.member);
-      return emptyResult({ turnOffer: true, feedPrompt: "Turn them, or drain them." });
-    }
     if (this.feedTarget && this.feedTribe) {
       this.feedTimer -= dt;
       if (this.feedTimer <= 0) {
-        if (canTurn) {
-          this.feedTarget.state = "held";
-          this.feedTarget.health = 1;
-          this.feedTarget.model.rotation.z = Math.PI / 2;
-          this.held = { member: this.feedTarget, tribe: this.feedTribe };
-          this.feedTarget = null;
-          this.feedTribe = null;
-          return emptyResult({ feeding: false, fedBlood: 22, fedMember: true, turnOffer: true, feedPrompt: "Turn them, or drain them." });
-        }
         this.feedTarget.state = "fed";
         this.feedTarget.model.visible = false;
         this.feedTribe.population = Math.max(1, this.feedTribe.population - 1);
@@ -302,7 +247,6 @@ export class Tribes {
       tribe.age += dt;
       tribe.riteTimer = Math.max(0, tribe.riteTimer - dt);
       this.evolve(tribe);
-      tribe.reverence = clamp(tribe.reverence + influence * 0.002 * dt);
       const offerAt = tribe.myth === "god" ? 42 : 55;
       if (tribe.reverence >= offerAt && tribe.offering && !tribe.offeringReady) {
         tribe.offering.visible = true;
@@ -330,7 +274,7 @@ export class Tribes {
         playerDamage += riteNow.damage;
       }
       for (const member of tribe.members) {
-        if (member.state === "fed" || member.state === "held") continue;
+        if (member.state === "fed") continue;
         playerDamage += this.think(member, tribe, dt, player, night);
         this.place(member, night);
       }
@@ -344,12 +288,12 @@ export class Tribes {
       }
     }
 
-    return { playerDamage, feedPrompt, feeding: false, fedBlood: 0, fedMember: false, hit, panel, offeringBlood, turnOffer: false, rite };
+    return { playerDamage, feedPrompt, feeding: false, fedBlood: 0, fedMember: false, hit, panel, offeringBlood, rite };
   }
 
   private maybeRite(tribe: Tribe, player: PlayerPresence, distCamp: number): { text: string; damage: number } | null {
     if (!this.era.shamans || tribe.riteTimer > 0 || distCamp > 14) return null;
-    const shaman = tribe.members.find((member) => member.role === "shaman" && member.state !== "fed" && member.state !== "held");
+    const shaman = tribe.members.find((member) => member.role === "shaman" && member.state !== "fed");
     if (!shaman) return null;
     tribe.riteTimer = 14;
     shaman.state = "rite";
@@ -459,7 +403,7 @@ export class Tribes {
     let hit = false;
     for (const tribe of this.tribes) {
       for (const member of tribe.members) {
-        if (member.state === "fed" || member.state === "down" || member.state === "held") continue;
+        if (member.state === "fed" || member.state === "down") continue;
         const dist = Math.hypot(member.x - player.x, member.z - player.z);
         if (dist > 2.3) continue;
         member.health -= 22;
@@ -477,7 +421,7 @@ export class Tribes {
 
   private feedCandidate(tribe: Tribe, player: PlayerPresence): Member | null {
     for (const member of tribe.members) {
-      if (member.state === "fed" || member.state === "held") continue;
+      if (member.state === "fed") continue;
       const dist = Math.hypot(member.x - player.x, member.z - player.z);
       if (dist > 2.5) continue;
       if (member.state === "down") return member;
@@ -662,12 +606,6 @@ export class Tribes {
 
   private place(member: Member, night = false): void {
     if (member.state === "fed") return;
-    if (member.state === "held") {
-      const y = this.world.groundHeight(member.x, member.z);
-      member.model.position.set(member.x, y, member.z);
-      member.model.rotation.z = Math.PI / 2;
-      return;
-    }
     const y = this.world.groundHeight(member.x, member.z);
     member.model.position.set(member.x, y, member.z);
     member.model.rotation.y = member.facing;
@@ -682,7 +620,6 @@ export class Tribes {
     this.tribes = [];
     this.feedTarget = null;
     this.feedTribe = null;
-    this.held = null;
   }
 }
 
@@ -702,7 +639,6 @@ function emptyResult(partial: Partial<TribeResult>): TribeResult {
     hit: false,
     panel: null,
     offeringBlood: 0,
-    turnOffer: false,
     rite: null,
     ...partial,
   };

@@ -1,39 +1,23 @@
-export type PowerId =
-  | "strength_hits"
-  | "strength_throw"
-  | "speed_run"
-  | "speed_dash"
-  | "night_vision"
-  | "senses";
-
+/** Powers are added here one at a time. The list is empty until a power is designed. */
 export interface PowerDef {
-  id: PowerId;
-  branch: string;
+  id: string;
   name: string;
   detail: string;
-  requires?: PowerId;
+  requires?: string;
 }
 
-export const POWERS: PowerDef[] = [
-  { id: "strength_hits", branch: "Strength", name: "Heavy claws", detail: "Claw hits land harder." },
-  { id: "strength_throw", branch: "Strength", name: "Carry and throw", detail: "Pick up a downed beast or a stone and throw it. Costs blood.", requires: "strength_hits" },
-  { id: "speed_run", branch: "Speed", name: "Long stride", detail: "Running is faster." },
-  { id: "speed_dash", branch: "Speed", name: "Burst dash", detail: "A short dash. Costs blood.", requires: "speed_run" },
-  { id: "night_vision", branch: "Night vision", name: "Night eyes", detail: "Toggle a brighter night view. Drains blood while on." },
-  { id: "senses", branch: "Senses", name: "Hear the living", detail: "Highlight nearby creatures and hear heartbeats. Drains blood while on." },
-];
+export const POWERS: PowerDef[] = [];
 
 export interface ProgressSave {
   xp: number;
   level: number;
   points: number;
-  powers: PowerId[];
-  influence: number;
+  powers: string[];
   explored: string[];
 }
 
 export function emptyProgress(): ProgressSave {
-  return { xp: 0, level: 1, points: 0, powers: [], influence: 0, explored: [] };
+  return { xp: 0, level: 1, points: 0, powers: [], explored: [] };
 }
 
 export function xpForLevel(level: number): number {
@@ -44,8 +28,7 @@ export class Progress {
   xp = 0;
   level = 1;
   points = 0;
-  powers = new Set<PowerId>();
-  influence = 0;
+  powers = new Set<string>();
   explored = new Set<string>();
   notice = "";
   private noticeTimer = 0;
@@ -55,8 +38,7 @@ export class Progress {
     this.xp = next.xp;
     this.level = next.level;
     this.points = next.points;
-    this.powers = new Set(next.powers);
-    this.influence = next.influence;
+    this.powers = new Set(next.powers.filter((id) => POWERS.some((power) => power.id === id)));
     this.explored = new Set(next.explored);
     this.notice = "";
     this.noticeTimer = 0;
@@ -68,12 +50,11 @@ export class Progress {
       level: this.level,
       points: this.points,
       powers: [...this.powers],
-      influence: this.influence,
       explored: [...this.explored],
     };
   }
 
-  has(id: PowerId): boolean {
+  has(id: string): boolean {
     return this.powers.has(id);
   }
 
@@ -84,13 +65,8 @@ export class Progress {
       this.xp -= xpForLevel(this.level);
       this.level += 1;
       this.points += 1;
-      this.show(`Level ${this.level}. A power point is ready.`);
+      this.show(`Level ${this.level}.`);
     }
-  }
-
-  addInfluence(amount: number): void {
-    if (amount <= 0) return;
-    this.influence += amount;
   }
 
   visit(key: string): void {
@@ -99,7 +75,8 @@ export class Progress {
     this.addXp(4);
   }
 
-  unlock(id: PowerId): string {
+  /** Spend a level point on a registered power. With an empty registry this does nothing useful. */
+  unlock(id: string): string {
     const def = POWERS.find((power) => power.id === id);
     if (!def) return "Unknown power.";
     if (this.powers.has(id)) return "Already learned.";

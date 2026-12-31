@@ -9,14 +9,7 @@ export type ActionName =
   | "pause"
   | "attack"
   | "feed"
-  | "dodge"
-  | "powers"
-  | "dash"
-  | "vision"
-  | "senses"
-  | "carry"
-  | "commands"
-  | "bloodline";
+  | "dodge";
 
 export interface ActionState {
   forward: boolean;
@@ -30,14 +23,6 @@ export interface ActionState {
   attack: boolean;
   feed: boolean;
   dodge: boolean;
-  powers: boolean;
-  dash: boolean;
-  vision: boolean;
-  senses: boolean;
-  carry: boolean;
-  commands: boolean;
-  bloodline: boolean;
-  commandSlot: number;
   lookX: number;
   lookY: number;
   turnLeft: boolean;
@@ -71,14 +56,6 @@ const EMPTY: ActionState = {
   attack: false,
   feed: false,
   dodge: false,
-  powers: false,
-  dash: false,
-  vision: false,
-  senses: false,
-  carry: false,
-  commands: false,
-  bloodline: false,
-  commandSlot: 0,
   lookX: 0,
   lookY: 0,
   turnLeft: false,
@@ -109,14 +86,6 @@ export class KeyboardMouseInput implements InputSource {
   private attackQueued = false;
   private feedQueued = false;
   private dodgeQueued = false;
-  private powersQueued = false;
-  private dashQueued = false;
-  private visionQueued = false;
-  private sensesQueued = false;
-  private carryQueued = false;
-  private commandsQueued = false;
-  private bloodlineQueued = false;
-  private commandSlotQueued = 0;
   private locked = false;
   private dragging = false;
   private freeLook = false;
@@ -140,21 +109,6 @@ export class KeyboardMouseInput implements InputSource {
       this.dodgeQueued = true;
       event.preventDefault();
     }
-    if (event.code === "Tab" || event.code === "KeyP") {
-      this.powersQueued = true;
-      event.preventDefault();
-    }
-    if (event.code === "KeyB") this.dashQueued = true;
-    if (event.code === "KeyN") this.visionQueued = true;
-    if (event.code === "KeyV") this.sensesQueued = true;
-    if (event.code === "KeyG") this.carryQueued = true;
-    if (event.code === "KeyT") this.commandsQueued = true;
-    if (event.code === "KeyH") this.bloodlineQueued = true;
-    if (event.code === "Digit1") this.commandSlotQueued = 1;
-    if (event.code === "Digit2") this.commandSlotQueued = 2;
-    if (event.code === "Digit3") this.commandSlotQueued = 3;
-    if (event.code === "Digit4") this.commandSlotQueued = 4;
-    if (event.code === "Digit5") this.commandSlotQueued = 5;
     if (
       event.code === "ArrowUp" ||
       event.code === "ArrowDown" ||
@@ -279,14 +233,6 @@ export class KeyboardMouseInput implements InputSource {
       attack: this.attackQueued,
       feed: this.feedQueued,
       dodge: this.dodgeQueued,
-      powers: this.powersQueued,
-      dash: this.dashQueued,
-      vision: this.visionQueued,
-      senses: this.sensesQueued,
-      carry: this.carryQueued,
-      commands: this.commandsQueued,
-      bloodline: this.bloodlineQueued,
-      commandSlot: this.commandSlotQueued,
       lookX: this.lookX,
       lookY: this.lookY,
       turnLeft,
@@ -301,14 +247,6 @@ export class KeyboardMouseInput implements InputSource {
     this.attackQueued = false;
     this.feedQueued = false;
     this.dodgeQueued = false;
-    this.powersQueued = false;
-    this.dashQueued = false;
-    this.visionQueued = false;
-    this.sensesQueued = false;
-    this.carryQueued = false;
-    this.commandsQueued = false;
-    this.bloodlineQueued = false;
-    this.commandSlotQueued = 0;
     return state;
   }
 

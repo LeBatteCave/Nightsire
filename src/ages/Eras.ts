@@ -16,7 +16,7 @@ export interface EraDef {
   title: string;
   text: string;
   minDays: number;
-  minInfluence: number;
+  minDeeds: number;
   graceDays: number;
   populationCap: number;
   tool: ToolStyle;
@@ -31,6 +31,7 @@ export interface EraDef {
 export interface AgesSave {
   eraId: string;
   daysPassed: number;
+  deeds: number;
   seenEra: string;
 }
 
@@ -42,7 +43,7 @@ export const ERAS: EraDef[] = [
     title: "The Dawn Era",
     text: "Proto-humans huddle by small fires. They have no name for you yet.",
     minDays: 0,
-    minInfluence: 0,
+    minDeeds: 0,
     graceDays: 0,
     populationCap: 9,
     tool: "stone",
@@ -59,7 +60,7 @@ export const ERAS: EraDef[] = [
     title: "The Stone Tools Era",
     text: "Hands learn stone. Spears grow longer, and hides become clothing.",
     minDays: 2,
-    minInfluence: 6,
+    minDeeds: 6,
     graceDays: 1,
     populationCap: 10,
     tool: "spear",
@@ -76,7 +77,7 @@ export const ERAS: EraDef[] = [
     title: "The Fire and Tribes Era",
     text: "Camps keep torches through the night. Watchmen walk the edge, and the tribes grow bolder.",
     minDays: 4,
-    minInfluence: 14,
+    minDeeds: 14,
     graceDays: 2,
     populationCap: 11,
     tool: "spear",
@@ -93,7 +94,7 @@ export const ERAS: EraDef[] = [
     title: "The First Villages Era",
     text: "Huts stand behind palisades. Shamans keep rites for the one they remember, god or demon.",
     minDays: 7,
-    minInfluence: 24,
+    minDeeds: 24,
     graceDays: 3,
     populationCap: 12,
     tool: "fine",
@@ -123,11 +124,11 @@ export function eraById(id: string): EraDef {
   return ERAS[eraIndex(id)] ?? ERAS[0]!;
 }
 
-export function nextEra(daysPassed: number, influence: number, currentId: string): EraDef | null {
+export function nextEra(daysPassed: number, deeds: number, currentId: string): EraDef | null {
   const current = eraIndex(currentId);
   const candidate = ERAS[current + 1];
   if (!candidate) return null;
-  const readyByDeed = daysPassed >= candidate.minDays && influence >= candidate.minInfluence;
+  const readyByDeed = daysPassed >= candidate.minDays && deeds >= candidate.minDeeds;
   const readyByTime = daysPassed >= candidate.minDays + candidate.graceDays;
   return readyByDeed || readyByTime ? candidate : null;
 }
@@ -148,16 +149,22 @@ export function mythLabel(myth: Myth): string {
 export class Ages {
   eraId = ERAS[0]!.id;
   daysPassed = 0;
+  deeds = 0;
   seenEra = ERAS[0]!.id;
 
   reset(save?: AgesSave): void {
     this.eraId = save?.eraId && ERAS.some((era) => era.id === save.eraId) ? save.eraId : ERAS[0]!.id;
     this.daysPassed = save && Number.isFinite(save.daysPassed) ? Math.max(0, save.daysPassed) : 0;
+    this.deeds = save && Number.isFinite(save.deeds) ? Math.max(0, save.deeds) : 0;
     this.seenEra = save?.seenEra && ERAS.some((era) => era.id === save.seenEra) ? save.seenEra : this.eraId;
   }
 
   toSave(): AgesSave {
-    return { eraId: this.eraId, daysPassed: this.daysPassed, seenEra: this.seenEra };
+    return { eraId: this.eraId, daysPassed: this.daysPassed, deeds: this.deeds, seenEra: this.seenEra };
+  }
+
+  addDeed(amount = 1): void {
+    if (amount > 0) this.deeds += amount;
   }
 
   current(): EraDef {
@@ -172,9 +179,9 @@ export class Ages {
     if (amount > 0) this.daysPassed += amount;
   }
 
-  /** Returns the new era when time and influence carry the world forward. */
-  consider(influence: number): EraDef | null {
-    const next = nextEra(this.daysPassed, influence, this.eraId);
+  /** Returns the new era when time and deeds carry the world forward. */
+  consider(): EraDef | null {
+    const next = nextEra(this.daysPassed, this.deeds, this.eraId);
     if (!next) return null;
     this.eraId = next.id;
     return next;

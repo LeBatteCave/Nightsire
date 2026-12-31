@@ -104,12 +104,7 @@ body,
   line-height: 1.45;
 }
 
-.power-screen,
-.turn-screen,
 .era-screen,
-.command-screen,
-.bloodline-screen,
-.power-btn,
 .menu-btn,
 .choice-btn,
 .swatch,
@@ -415,22 +410,8 @@ input {
 .feed-prompt[hidden],
 .damage-cause[hidden],
 .level-notice[hidden],
-.tribe-panel[hidden],
-.bloodline-hud[hidden] {
+.tribe-panel[hidden] {
   display: none;
-}
-
-.bloodline-hud {
-  position: absolute;
-  left: 20px;
-  top: 118px;
-  max-width: 260px;
-  padding: 8px 12px;
-  background: rgba(8, 6, 10, 0.72);
-  border: 1px solid var(--line);
-  color: var(--text);
-  font-size: 13px;
-  white-space: pre-line;
 }
 
 .tribe-panel {
@@ -463,110 +444,6 @@ input {
   background: rgba(8, 6, 10, 0.78);
   border: 1px solid var(--gold);
   color: var(--gold);
-}
-
-.power-screen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(4, 3, 6, 0.55);
-  pointer-events: auto;
-}
-
-.power-panel {
-  width: min(560px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
-  overflow: auto;
-  padding: 22px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-}
-
-.power-summary {
-  color: var(--muted);
-}
-
-.power-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 12px 0;
-}
-
-.power-btn {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.power-btn.learned {
-  border-color: var(--gold);
-}
-
-.power-btn span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.turn-screen .hint {
-  margin: 14px 0 18px;
-  line-height: 1.45;
-}
-
-.turn-screen,
-.command-screen,
-.bloodline-screen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(4, 3, 6, 0.55);
-  pointer-events: auto;
-}
-
-.command-panel {
-  width: min(420px, calc(100% - 32px));
-  padding: 22px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  text-align: center;
-}
-
-.command-wheel {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 14px 0;
-}
-
-.bloodline-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 12px 0;
-}
-
-.bloodline-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border: 1px solid var(--line);
-}
-
-.bloodline-row span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-body.night-vision #game-canvas {
-  filter: brightness(1.35) saturate(0.75) hue-rotate(160deg);
 }
 
 .burn-overlay {
